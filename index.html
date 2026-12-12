@@ -1,0 +1,2837 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>小车游乐场 3D -- 城市山水悠闲开车</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      background: #4cb5fa;
+      font-family: -apple-system, BlinkMacSystemFont, "DIN Alternate", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ==================== WRC-Inspired Clean Rally HUD ==================== */
+    .wrc-top-left {
+      position: absolute;
+      top: max(14px, env(safe-area-inset-top));
+      left: max(18px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    .wrc-stage-card {
+      display: flex;
+      flex-direction: column;
+      background: rgba(16, 22, 28, 0.8);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+      pointer-events: auto;
+    }
+
+    .wrc-stage-row {
+      display: flex;
+      align-items: stretch;
+    }
+
+    .wrc-accent {
+      width: 6px;
+      background: #ff4d4f;
+      flex-shrink: 0;
+    }
+
+    .wrc-accent.reverse {
+      background: #ffaa00;
+    }
+
+    .wrc-stage-body {
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: #ffffff;
+    }
+
+    .wrc-tag {
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 1.1px;
+      color: #ffd166;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .wrc-zone {
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.3px;
+      margin-top: 1px;
+      white-space: nowrap;
+    }
+
+    .wrc-divider {
+      width: 1px;
+      height: 26px;
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .wrc-metric {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+
+    .wrc-metric-val {
+      font-size: 17px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: #70f0a4;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .wrc-metric-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.68);
+      white-space: nowrap;
+    }
+
+    /* Top-center: WRC Pacenote Callout Badge */
+    .wrc-pacenote {
+      position: absolute;
+      top: max(14px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      min-width: 376px;
+      max-width: 46vw;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      background: rgba(16, 22, 28, 0.82);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 7px 16px 7px 9px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+      color: #ffffff;
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    .pacenote-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      background: #2ecc71;
+      color: #0e1a12;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .pacenote-icon.warn {
+      background: #ffd166;
+      color: #3a2600;
+    }
+
+    .pacenote-icon.city {
+      background: #4cc9f0;
+      color: #0b2430;
+    }
+
+    .pacenote-icon.caution {
+      background: #ff6b6b;
+      color: #ffffff;
+    }
+
+    .pacenote-main {
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pacenote-sub {
+      font-size: 11px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.72);
+      margin-top: 1px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Top-right: WRC Minimap & Quick Controls */
+    .wrc-top-right {
+      position: absolute;
+      top: max(14px, env(safe-area-inset-top));
+      right: max(18px, env(safe-area-inset-right));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    .minimap-wrap {
+      position: relative;
+      width: 176px;
+      height: 138px;
+      border-radius: 13px;
+      background: rgba(16, 22, 28, 0.8);
+      padding: 5px;
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+      pointer-events: auto;
+    }
+
+    canvas#minimapCanvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 8px;
+      display: block;
+    }
+
+    .minimap-badge {
+      position: absolute;
+      bottom: 9px;
+      left: 10px;
+      font-size: 10px;
+      font-weight: 900;
+      color: #ffffff;
+      background: rgba(16, 22, 28, 0.78);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .quick-tools {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .chip-btn {
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      background: rgba(16, 22, 28, 0.8);
+      color: #f4f7fa;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 6px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
+      white-space: nowrap;
+    }
+
+    .chip-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Bottom HUD: Left Steering Wheel + Right WRC Dial & Reverse */
+    .bottom-hud {
+      position: absolute;
+      left: max(20px, env(safe-area-inset-left));
+      right: max(20px, env(safe-area-inset-right));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    .wheel-dock {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .wheel-ring {
+      position: relative;
+      width: 152px;
+      height: 152px;
+      border-radius: 50%;
+      background: rgba(16, 22, 28, 0.76);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+      border: 2.5px solid rgba(255, 255, 255, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .wheel-ring:active {
+      cursor: grabbing;
+    }
+
+    .wheel-svg {
+      width: 132px;
+      height: 132px;
+      transition: transform 0.04s linear;
+      pointer-events: none;
+    }
+
+    .hud-caption {
+      font-size: 11px;
+      font-weight: 800;
+      color: #eef4f8;
+      background: rgba(16, 22, 28, 0.76);
+      padding: 3px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      white-space: nowrap;
+    }
+
+    .wrc-right-cluster {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .reverse-btn {
+      width: 112px;
+      height: 112px;
+      border-radius: 22px;
+      border: 2.5px solid rgba(255, 255, 255, 0.36);
+      background: linear-gradient(180deg, rgba(255, 168, 45, 0.94) 0%, rgba(235, 118, 18, 0.96) 100%);
+      color: #ffffff;
+      font-size: 20px;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
+      touch-action: none;
+    }
+
+    .reverse-btn .rev-icon {
+      font-size: 28px;
+      line-height: 1;
+    }
+
+    .reverse-btn .rev-sub {
+      font-size: 11px;
+      font-weight: 700;
+      opacity: 0.92;
+    }
+
+    .reverse-btn.active,
+    .reverse-btn:active {
+      transform: translateY(3px) scale(0.96);
+      background: linear-gradient(180deg, #ff595e 0%, #d62828 100%);
+    }
+
+    .wrc-tacho {
+      position: relative;
+      width: 156px;
+      height: 156px;
+      border-radius: 50%;
+      background: rgba(14, 19, 25, 0.84);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 2.5px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+    }
+
+    .tacho-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .tacho-gear {
+      font-size: 20px;
+      font-weight: 900;
+      color: #ffd166;
+      background: rgba(255, 209, 102, 0.16);
+      padding: 1px 11px;
+      border-radius: 6px;
+      margin-bottom: 2px;
+      z-index: 2;
+    }
+
+    .tacho-gear.reverse {
+      color: #ff6b6b;
+      background: rgba(255, 107, 107, 0.2);
+    }
+
+    .tacho-speed {
+      font-size: 38px;
+      font-weight: 900;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      z-index: 2;
+    }
+
+    .tacho-unit {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: rgba(255, 255, 255, 0.65);
+      margin-top: 2px;
+      z-index: 2;
+    }
+
+    .tacho-slope {
+      position: absolute;
+      bottom: 13px;
+      font-size: 10px;
+      font-weight: 800;
+      color: #70f0a4;
+      z-index: 2;
+    }
+
+    /* ==================== Start Overlay ==================== */
+    .start-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(14, 22, 30, 0.42);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      transition: opacity 0.25s ease;
+      padding: 18px;
+    }
+
+    .start-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .start-card {
+      background: rgba(18, 25, 33, 0.94);
+      border: 2.5px solid rgba(255, 255, 255, 0.22);
+      border-radius: 26px;
+      padding: 30px 36px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      max-width: 520px;
+      width: 100%;
+      color: #ffffff;
+    }
+
+    .start-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 1.4px;
+      color: #ffd166;
+      background: rgba(255, 209, 102, 0.16);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .start-title {
+      font-size: 34px;
+      font-weight: 900;
+      margin-bottom: 10px;
+    }
+
+    .start-desc {
+      font-size: 14px;
+      color: rgba(255, 255, 255, 0.84);
+      line-height: 1.65;
+      margin-bottom: 22px;
+      font-weight: 600;
+    }
+
+    .start-btn {
+      border: none;
+      background: linear-gradient(180deg, #ff595e 0%, #e03137 100%);
+      color: #ffffff;
+      font-size: 22px;
+      font-weight: 900;
+      padding: 14px 48px;
+      border-radius: 14px;
+      cursor: pointer;
+      box-shadow: 0 12px 26px rgba(224, 49, 55, 0.4);
+    }
+
+    .start-keys {
+      margin-top: 14px;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.62);
+      font-weight: 600;
+      line-height: 1.5;
+    }
+
+    /* ==================== Responsive: Mobile Portrait (WeChat Phone!) ==================== */
+    @media (max-width: 760px) {
+      .wrc-top-left {
+        top: max(10px, env(safe-area-inset-top));
+        left: 10px;
+        max-width: calc(100vw - 126px);
+      }
+
+      .wrc-stage-body {
+        padding: 5px 8px;
+        gap: 6px;
+      }
+
+      .wrc-tag {
+        display: none;
+      }
+
+      .wrc-zone {
+        font-size: 12px;
+      }
+
+      .wrc-divider {
+        height: 20px;
+      }
+
+      .wrc-metric-val {
+        font-size: 13px;
+      }
+
+      .wrc-metric-lbl {
+        font-size: 8px;
+      }
+
+      .wrc-top-right {
+        top: max(10px, env(safe-area-inset-top));
+        right: 10px;
+        gap: 5px;
+      }
+
+      .minimap-wrap {
+        width: 98px;
+        height: 78px;
+        padding: 3px;
+        border-radius: 10px;
+      }
+
+      .minimap-badge {
+        display: none;
+      }
+
+      .quick-tools {
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+      }
+
+      .chip-btn {
+        font-size: 10px;
+        padding: 4px 7px;
+      }
+
+      /* Move Pacenote cleanly below top-left card so zero overlap even on 360px phones! */
+      .wrc-pacenote {
+        top: calc(max(10px, env(safe-area-inset-top)) + 44px);
+        left: 10px;
+        right: 118px;
+        transform: none;
+        min-width: 0;
+        max-width: none;
+        padding: 5px 9px 5px 6px;
+        gap: 7px;
+      }
+
+      .pacenote-icon {
+        width: 26px;
+        height: 26px;
+        font-size: 14px;
+      }
+
+      .pacenote-main {
+        font-size: 11px;
+      }
+
+      .pacenote-sub {
+        display: none;
+      }
+
+      .bottom-hud {
+        left: 12px;
+        right: 12px;
+        bottom: max(14px, env(safe-area-inset-bottom));
+      }
+
+      .wheel-ring {
+        width: 132px;
+        height: 132px;
+      }
+
+      .wheel-svg {
+        width: 114px;
+        height: 114px;
+      }
+
+      .hud-caption {
+        font-size: 10px;
+        padding: 3px 8px;
+      }
+
+      .wrc-right-cluster {
+        flex-direction: column-reverse;
+        align-items: flex-end;
+        gap: 8px;
+      }
+
+      .wrc-tacho {
+        width: 98px;
+        height: 98px;
+      }
+
+      .tacho-gear {
+        font-size: 13px;
+        padding: 0 6px;
+      }
+
+      .tacho-speed {
+        font-size: 24px;
+      }
+
+      .tacho-unit {
+        font-size: 8px;
+      }
+
+      .tacho-slope {
+        bottom: 7px;
+        font-size: 8px;
+      }
+
+      .reverse-btn {
+        width: 98px;
+        height: 70px;
+        border-radius: 16px;
+        font-size: 15px;
+        gap: 1px;
+      }
+
+      .reverse-btn .rev-icon {
+        font-size: 18px;
+      }
+
+      .reverse-btn .rev-sub {
+        font-size: 9px;
+      }
+    }
+
+    /* ==================== Responsive: Mobile Landscape ==================== */
+    @media (max-height: 480px) and (min-width: 600px) {
+      .wrc-top-left {
+        top: 10px;
+        left: 14px;
+      }
+
+      .wrc-stage-body {
+        padding: 6px 10px;
+        gap: 9px;
+      }
+
+      .wrc-zone {
+        font-size: 13px;
+      }
+
+      .wrc-metric-val {
+        font-size: 14px;
+      }
+
+      .wrc-pacenote {
+        top: 10px;
+        min-width: 260px;
+        padding: 5px 12px 5px 7px;
+        gap: 8px;
+      }
+
+      .pacenote-icon {
+        width: 30px;
+        height: 30px;
+        font-size: 16px;
+      }
+
+      .pacenote-main {
+        font-size: 13px;
+      }
+
+      .pacenote-sub {
+        display: none;
+      }
+
+      .wrc-top-right {
+        top: 10px;
+        right: 14px;
+        gap: 5px;
+      }
+
+      .minimap-wrap {
+        width: 124px;
+        height: 94px;
+        padding: 4px;
+      }
+
+      .minimap-badge {
+        display: none;
+      }
+
+      .chip-btn {
+        font-size: 10px;
+        padding: 4px 8px;
+      }
+
+      .bottom-hud {
+        left: 16px;
+        right: 16px;
+        bottom: 10px;
+      }
+
+      .wheel-ring {
+        width: 116px;
+        height: 116px;
+      }
+
+      .wheel-svg {
+        width: 100px;
+        height: 100px;
+      }
+
+      .hud-caption {
+        display: none;
+      }
+
+      .reverse-btn {
+        width: 84px;
+        height: 84px;
+        border-radius: 16px;
+        font-size: 15px;
+      }
+
+      .reverse-btn .rev-icon {
+        font-size: 20px;
+      }
+
+      .reverse-btn .rev-sub {
+        font-size: 9px;
+      }
+
+      .wrc-tacho {
+        width: 110px;
+        height: 110px;
+      }
+
+      .tacho-gear {
+        font-size: 14px;
+      }
+
+      .tacho-speed {
+        font-size: 28px;
+      }
+
+      .tacho-slope {
+        bottom: 8px;
+        font-size: 8px;
+      }
+
+      .start-card {
+        padding: 16px 24px;
+      }
+
+      .start-title {
+        font-size: 22px;
+      }
+
+      .start-desc {
+        font-size: 12px;
+        margin-bottom: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- WRC Top-Left Stage Telemetry -->
+    <div class="wrc-top-left">
+      <div class="wrc-stage-card">
+        <div class="wrc-stage-row">
+          <div id="wrcAccent" class="wrc-accent"></div>
+          <div class="wrc-stage-body">
+            <div>
+              <div id="wrcModeTag" class="wrc-tag">RELAX CRUISE · 双向 3 车道</div>
+              <div id="zoneText" class="wrc-zone">🏙️ 阳光城市大道</div>
+            </div>
+            <div class="wrc-divider"></div>
+            <div class="wrc-metric">
+              <div id="odoText" class="wrc-metric-val">0.00 万</div>
+              <div class="wrc-metric-lbl">KM 已行驶里程</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- WRC Top-Center Pacenote / Guide Callout -->
+    <div id="pacenoteBox" class="wrc-pacenote">
+      <div id="pacenoteIcon" class="pacenote-icon city">⬆</div>
+      <div style="min-width: 0;">
+        <div id="pacenoteMain" class="pacenote-main">城市双向 3 车道 · 缓坡起伏</div>
+        <div id="pacenoteSub" class="pacenote-sub">默认自动前进，可随时变道或去草地探险</div>
+      </div>
+    </div>
+
+    <!-- WRC Top-Right Minimap + Clean Utility Buttons -->
+    <div class="wrc-top-right">
+      <div class="minimap-wrap">
+        <canvas id="minimapCanvas" width="180" height="140"></canvas>
+        <div class="minimap-badge">无限环绕地图</div>
+      </div>
+      <div class="quick-tools">
+        <button id="soundBtn" class="chip-btn">🔊 音效开</button>
+        <button id="toggleModeBtn" class="chip-btn">倒车：按住</button>
+        <button id="sceneCycleBtn" class="chip-btn">🌉 去山水大桥</button>
+      </div>
+    </div>
+
+    <!-- Bottom HUD: Left Steering Wheel + Right WRC Dial & Reverse -->
+    <div class="bottom-hud">
+      <div class="wheel-dock">
+        <div id="wheelRing" class="wheel-ring" title="手指转动方向盘，或按键盘左右键">
+          <svg id="wheelSvg" class="wheel-svg" viewBox="0 0 140 140">
+            <circle cx="70" cy="70" r="54" fill="none" stroke="#d9e2ea" stroke-width="15" />
+            <circle cx="70" cy="70" r="54" fill="none" stroke="#ff595e" stroke-width="15" stroke-dasharray="32 310" stroke-dashoffset="16" stroke-linecap="round" transform="rotate(-90 70 70)" />
+            <line x1="70" y1="70" x2="24" y2="82" stroke="#8c9ba8" stroke-width="11" stroke-linecap="round" />
+            <line x1="70" y1="70" x2="116" y2="82" stroke="#8c9ba8" stroke-width="11" stroke-linecap="round" />
+            <line x1="70" y1="70" x2="70" y2="120" stroke="#8c9ba8" stroke-width="11" stroke-linecap="round" />
+            <circle cx="70" cy="70" r="17" fill="#ffd166" stroke="#1b242c" stroke-width="4" />
+            <circle cx="70" cy="70" r="5.5" fill="#ff595e" />
+          </svg>
+        </div>
+        <div class="hud-caption">拖动方向盘 / 键盘 ← →</div>
+      </div>
+
+      <div class="wrc-right-cluster">
+        <button id="reverseBtn" class="reverse-btn">
+          <span class="rev-icon">↩</span>
+          <span>倒车</span>
+          <span id="revSubText" class="rev-sub">按住倒车</span>
+        </button>
+
+        <div class="wrc-tacho">
+          <svg class="tacho-svg" viewBox="0 0 160 160">
+            <circle
+              cx="80" cy="80" r="68"
+              fill="none"
+              stroke="rgba(255,255,255,0.14)"
+              stroke-width="10"
+              stroke-dasharray="285 430"
+              stroke-linecap="round"
+              transform="rotate(150 80 80)"
+            />
+            <circle
+              id="tachoArc"
+              cx="80" cy="80" r="68"
+              fill="none"
+              stroke="#4cc9f0"
+              stroke-width="10"
+              stroke-dasharray="165 430"
+              stroke-linecap="round"
+              transform="rotate(150 80 80)"
+            />
+          </svg>
+          <div id="tachoGear" class="tacho-gear">D</div>
+          <div id="tachoSpeed" class="tacho-speed">33</div>
+          <div class="tacho-unit">KM/H</div>
+          <div id="tachoSlope" class="tacho-slope">→ 平路 0°</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Start Overlay -->
+    <div id="startOverlay" class="start-overlay">
+      <div class="start-card">
+        <div class="start-badge">SIMPLE 3D · 城市山水 · 悠闲开车</div>
+        <div class="start-title">🚗 小车游乐场 3D</div>
+        <div class="start-desc">
+          打开即自动向前悠闲巡航，永不撞毁、永不卡死、全程不中断！<br />
+          穿越 3D 阳光城市大道与山水跨河大桥，随时自由开进花海草地再绕回主路。
+        </div>
+        <button id="startBtn" class="start-btn">▶ 悠闲出发</button>
+        <div class="start-keys">手机/平板：手指转动左下方向盘 + 点右下「倒车」<br />电脑/电视：键盘 ← / → 慢慢转向，↓ 或 空格 倒车</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 0. Gentle Zero-Asset Web Audio Synthesizer (Soft Chimes for Kids)
+    // =========================================================================
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function ensureAudio() {
+      if (!soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function playTone(freq, duration, type = "sine", volume = 0.08, delay = 0) {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const now = ac.currentTime + delay;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(volume, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function playSoftBump() {
+      playTone(320, 0.12, "sine", 0.07, 0);
+      playTone(440, 0.14, "sine", 0.06, 0.06);
+    }
+
+    // =========================================================================
+    // 1. Seamless Toroidal 3D World (City + Mountains + River + Undulating Terrain)
+    // =========================================================================
+    const WORLD_W = 4600;
+    const WORLD_H = 4000;
+    const ROAD_HALF_WIDTH = 168; // 6 lanes total: 3 lanes each direction (width 56 per lane)
+    const BRANCH_HALF_WIDTH = 58;
+    const RIVER_HALF_WIDTH = 92;
+
+    function wrapCoord(v, period) {
+      return ((v % period) + period) % period;
+    }
+
+    function wrapDelta(d, period) {
+      return ((((d + period * 0.5) % period) + period) % period) - period * 0.5;
+    }
+
+    function wrapAngle(a) {
+      while (a > Math.PI) a -= Math.PI * 2;
+      while (a < -Math.PI) a += Math.PI * 2;
+      return a;
+    }
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    const rand = mulberry32(20261207);
+
+    function riverXAtZ(z) {
+      return 2950 + Math.sin((wrapCoord(z, WORLD_H) / WORLD_H) * Math.PI * 2) * 145;
+    }
+
+    function terrainHeight(x, z) {
+      const wx = wrapCoord(x, WORLD_W);
+      const wz = wrapCoord(z, WORLD_H);
+      const ax = (wx / WORLD_W) * Math.PI * 2;
+      const az = (wz / WORLD_H) * Math.PI * 2;
+
+      const raw =
+        34 * Math.sin(ax * 2 + 0.4) +
+        28 * Math.cos(az * 2 - 0.5) +
+        22 * Math.sin(ax - az * 2 + 1.0) +
+        58;
+
+      const distRiver = Math.abs(wrapDelta(wx - riverXAtZ(wz), WORLD_W));
+      const valleyFactor = Math.min(1, Math.max(0, (distRiver - 125) / 290));
+      const smoothValley = valleyFactor * valleyFactor * (3 - 2 * valleyFactor);
+
+      return Math.max(0, raw * smoothValley);
+    }
+
+    function sampleClosedSpline(ctrlPts, samplesPerSeg) {
+      const pts = [];
+      const n = ctrlPts.length;
+      for (let i = 0; i < n; i++) {
+        const p0 = ctrlPts[(i - 1 + n) % n];
+        const p1 = ctrlPts[i];
+        const p2 = ctrlPts[(i + 1) % n];
+        const p3 = ctrlPts[(i + 2) % n];
+        for (let s = 0; s < samplesPerSeg; s++) {
+          const t = s / samplesPerSeg;
+          const t2 = t * t;
+          const t3 = t2 * t;
+          const x =
+            0.5 *
+            (2 * p1.x +
+              (-p0.x + p2.x) * t +
+              (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
+              (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
+          const z =
+            0.5 *
+            (2 * p1.z +
+              (-p0.z + p2.z) * t +
+              (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * t2 +
+              (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * t3);
+          pts.push({ x, z });
+        }
+      }
+      return pts;
+    }
+
+    const mainRoad = sampleClosedSpline(
+      [
+        { x: 940, z: 980 },
+        { x: 1820, z: 760 },
+        { x: 2920, z: 860 },
+        { x: 3780, z: 1380 },
+        { x: 3720, z: 2560 },
+        { x: 2940, z: 3060 },
+        { x: 1840, z: 3040 },
+        { x: 960, z: 2660 },
+        { x: 760, z: 1820 },
+      ],
+      30
+    );
+
+    const wrapRoadEW = [];
+    for (let i = 0; i <= 86; i++) {
+      const t = i / 86;
+      wrapRoadEW.push({
+        x: t * WORLD_W,
+        z: 1960 + Math.sin(t * Math.PI * 2) * 165,
+      });
+    }
+
+    const riverPts = [];
+    for (let i = 0; i <= 96; i++) {
+      const t = i / 96;
+      const z = t * WORLD_H;
+      riverPts.push({ x: riverXAtZ(z), z });
+    }
+
+    function distToPolyline(px, pz, pts, closed = false) {
+      let bestDistSq = Infinity;
+      let bestPoint = { x: px, z: pz };
+      let bestAngle = 0;
+      let bestIndex = 0;
+      const len = closed ? pts.length : pts.length - 1;
+      for (let i = 0; i < len; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % pts.length];
+        const ax = px + wrapDelta(a.x - px, WORLD_W);
+        const az = pz + wrapDelta(a.z - pz, WORLD_H);
+        const dx = wrapDelta(b.x - a.x, WORLD_W);
+        const dz = wrapDelta(b.z - a.z, WORLD_H);
+        const l2 = dx * dx + dz * dz || 1;
+        let t = ((px - ax) * dx + (pz - az) * dz) / l2;
+        t = Math.max(0, Math.min(1, t));
+        const cx = ax + t * dx;
+        const cz = az + t * dz;
+        const dSq = (px - cx) * (px - cx) + (pz - cz) * (pz - cz);
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestPoint = { x: cx, z: cz };
+          bestAngle = Math.atan2(dz, dx);
+          bestIndex = i;
+        }
+      }
+      return { dist: Math.sqrt(bestDistSq), point: bestPoint, angle: bestAngle, index: bestIndex };
+    }
+
+    // Auto-aligned bridges crossing the river
+    const b1InfoInit = distToPolyline(riverXAtZ(835), 835, mainRoad, true);
+    const b2InfoInit = distToPolyline(riverXAtZ(3045), 3045, mainRoad, true);
+    const bridges = [
+      { x: b1InfoInit.point.x, z: b1InfoInit.point.z, angle: b1InfoInit.angle, length: 280, width: ROAD_HALF_WIDTH * 2 + 18, isMain: true },
+      { x: riverXAtZ(1842), z: 1842, angle: -0.22, length: 250, width: BRANCH_HALF_WIDTH * 2 + 16, isMain: false },
+      { x: b2InfoInit.point.x, z: b2InfoInit.point.z, angle: b2InfoInit.angle, length: 280, width: ROAD_HALF_WIDTH * 2 + 18, isMain: true },
+    ];
+
+    function isOnBridge(px, pz) {
+      for (const b of bridges) {
+        const dx = wrapDelta(px - b.x, WORLD_W);
+        const dz = wrapDelta(pz - b.z, WORLD_H);
+        const cos = Math.cos(-b.angle);
+        const sin = Math.sin(-b.angle);
+        const lx = dx * cos - dz * sin;
+        const lz = dx * sin + dz * cos;
+        if (Math.abs(lx) <= b.length * 0.54 && Math.abs(lz) <= b.width * 0.54) {
+          return b;
+        }
+      }
+      return null;
+    }
+
+    function groundHeightAt(x, z) {
+      const b = isOnBridge(x, z);
+      if (b) return 18;
+      return terrainHeight(x, z);
+    }
+
+    function buildRibbonSegments(pts, halfWidth, closed, periodic = false) {
+      const segs = [];
+      const n = pts.length;
+      const count = closed ? n : n - 1;
+
+      function tangentAt(idx) {
+        let prev, next;
+        if (closed) {
+          prev = pts[(idx - 1 + n) % n];
+          next = pts[(idx + 1) % n];
+        } else if (periodic) {
+          prev = idx === 0 ? pts[n - 2] : pts[idx - 1];
+          next = idx === n - 1 ? pts[1] : pts[idx + 1];
+        } else {
+          prev = pts[Math.max(0, idx - 1)];
+          next = pts[Math.min(n - 1, idx + 1)];
+        }
+        const dx = wrapDelta(next.x - prev.x, WORLD_W);
+        const dz = wrapDelta(next.z - prev.z, WORLD_H);
+        const l = Math.hypot(dx, dz) || 1;
+        return { x: dx / l, z: dz / l };
+      }
+
+      for (let i = 0; i < count; i++) {
+        const iNext = (i + 1) % n;
+        const a = pts[i];
+        const b = pts[iNext];
+        const ta = tangentAt(i);
+        const tb = tangentAt(iNext);
+        const na = { x: -ta.z, z: ta.x };
+        const nb = { x: -tb.z, z: tb.x };
+        const dx = wrapDelta(b.x - a.x, WORLD_W);
+        const dz = wrapDelta(b.z - a.z, WORLD_H);
+        segs.push({
+          idx: i,
+          cx: wrapCoord(a.x + dx * 0.5, WORLD_W),
+          cz: wrapCoord(a.z + dz * 0.5, WORLD_H),
+          a,
+          b: { x: a.x + dx, z: a.z + dz },
+          ta,
+          na,
+          nb,
+          halfWidth,
+        });
+      }
+      return segs;
+    }
+
+    const riverSegs = buildRibbonSegments(riverPts, RIVER_HALF_WIDTH, false, true);
+    const wrapEWSegs = buildRibbonSegments(wrapRoadEW, BRANCH_HALF_WIDTH, false, true);
+    const mainRoadSegs = buildRibbonSegments(mainRoad, ROAD_HALF_WIDTH, true, false);
+
+    // ==================== Simple 3D City Buildings ====================
+    const buildingStyles = [
+      { front: "#FFF5E4", side: "#E6D5BD", roof: "#DCE6EE", win: "#72C8F5" },
+      { front: "#E8F4FD", side: "#C3DDF2", roof: "#F4F8FB", win: "#52A8E8" },
+      { front: "#FFE5D9", side: "#E5C1B0", roof: "#F5EAE4", win: "#FFD166" },
+      { front: "#E2F7E9", side: "#BBE2C8", roof: "#EFF8F2", win: "#66C7F4" },
+      { front: "#F3E8FF", side: "#D6C2EE", roof: "#F9F4FF", win: "#8ECAE6" },
+      { front: "#FFF1C9", side: "#E5D099", roof: "#FAF5E4", win: "#6ABAE8" },
+    ];
+
+    const buildings = [];
+    function tryAddBuilding(x, z, w, h, d, yaw) {
+      const wx = wrapCoord(x, WORLD_W);
+      const wz = wrapCoord(z, WORLD_H);
+      const radius = Math.hypot(w, d) * 0.55;
+      if (distToPolyline(wx, wz, mainRoad, true).dist < ROAD_HALF_WIDTH + radius + 55) return;
+      if (distToPolyline(wx, wz, wrapRoadEW, false).dist < BRANCH_HALF_WIDTH + radius + 50) return;
+      if (distToPolyline(wx, wz, riverPts, false).dist < RIVER_HALF_WIDTH + radius + 120) return;
+      for (const b of buildings) {
+        const dd = Math.hypot(wrapDelta(wx - b.x, WORLD_W), wrapDelta(wz - b.z, WORLD_H));
+        if (dd < radius + b.colR + 36) return;
+      }
+      const style = buildingStyles[Math.floor(rand() * buildingStyles.length)];
+      buildings.push({
+        x: wx,
+        y: terrainHeight(wx, wz),
+        z: wz,
+        w,
+        h,
+        d,
+        yaw,
+        colR: radius,
+        style,
+        floors: Math.max(2, Math.floor(h / 42)),
+        cols: Math.max(2, Math.floor(w / 34)),
+      });
+    }
+
+    for (let i = 0; i < mainRoadSegs.length; i += 4) {
+      const s = mainRoadSegs[i];
+      if (s.cx > 2280) continue;
+      const yaw = Math.atan2(s.ta.z, s.ta.x);
+      for (const side of [-1, 1]) {
+        const offset = ROAD_HALF_WIDTH + 125 + rand() * 85;
+        const bx = s.cx + s.na.x * side * offset;
+        const bz = s.cz + s.na.z * side * offset;
+        tryAddBuilding(bx, bz, 92 + rand() * 68, 115 + rand() * 195, 84 + rand() * 62, yaw);
+
+        const offset2 = offset + 165 + rand() * 90;
+        const bx2 = s.cx + s.na.x * side * offset2;
+        const bz2 = s.cz + s.na.z * side * offset2;
+        tryAddBuilding(bx2, bz2, 100 + rand() * 75, 160 + rand() * 220, 90 + rand() * 70, yaw);
+      }
+    }
+
+    const streetLamps = [];
+    for (let i = 0; i < mainRoadSegs.length; i += 6) {
+      const s = mainRoadSegs[i];
+      if (s.cx > 2260) continue;
+      for (const side of [-1, 1]) {
+        const lx = wrapCoord(s.cx + s.na.x * side * (ROAD_HALF_WIDTH + 22), WORLD_W);
+        const lz = wrapCoord(s.cz + s.na.z * side * (ROAD_HALF_WIDTH + 22), WORLD_H);
+        if (isOnBridge(lx, lz)) continue;
+        streetLamps.push({
+          x: lx,
+          y: terrainHeight(lx, lz),
+          z: lz,
+          inwardX: -s.na.x * side,
+          inwardZ: -s.na.z * side,
+        });
+      }
+    }
+
+    // ==================== Scenic Hills, Trees & Flowers ====================
+    const hills = [
+      { x: 3420, z: 1960, r: 175, h: 195, snow: true },
+      { x: 3560, z: 2140, r: 130, h: 135, snow: false },
+      { x: 3650, z: 540, r: 210, h: 230, snow: true },
+      { x: 4220, z: 1460, r: 195, h: 210, snow: true },
+      { x: 4160, z: 2880, r: 190, h: 185, snow: false },
+      { x: 3420, z: 3580, r: 185, h: 190, snow: true },
+      { x: 2480, z: 1420, r: 145, h: 145, snow: false },
+      { x: 2480, z: 2460, r: 155, h: 158, snow: false },
+      { x: 2460, z: 320, r: 165, h: 175, snow: true },
+    ];
+
+    function isClearOfAll(x, z, roadPad, branchPad, riverPad) {
+      if (distToPolyline(x, z, mainRoad, true).dist < ROAD_HALF_WIDTH + roadPad) return false;
+      if (distToPolyline(x, z, wrapRoadEW, false).dist < BRANCH_HALF_WIDTH + branchPad) return false;
+      if (distToPolyline(x, z, riverPts, false).dist < RIVER_HALF_WIDTH + riverPad) return false;
+      for (const b of buildings) {
+        if (Math.hypot(wrapDelta(x - b.x, WORLD_W), wrapDelta(z - b.z, WORLD_H)) < b.colR + 28) return false;
+      }
+      return true;
+    }
+
+    const flowerPalette = ["#FF6B8B", "#FFD93D", "#FF9F43", "#FFFFFF", "#B983FF", "#6BCBFF"];
+    const flowers = [];
+    for (let i = 0; i < 520; i++) {
+      const x = rand() * WORLD_W;
+      const z = rand() * WORLD_H;
+      if (!isClearOfAll(x, z, 28, 20, 34)) continue;
+      let onHill = false;
+      for (const h of hills) {
+        if (Math.hypot(wrapDelta(x - h.x, WORLD_W), wrapDelta(z - h.z, WORLD_H)) < h.r * 0.92) onHill = true;
+      }
+      if (onHill) continue;
+      flowers.push({
+        x,
+        y: terrainHeight(x, z),
+        z,
+        size: 10.5 + rand() * 7,
+        color: flowerPalette[Math.floor(rand() * flowerPalette.length)],
+        phase: rand() * Math.PI * 2,
+        wiggle: 0,
+      });
+    }
+
+    const trees = [];
+    for (let i = 0; i < 100; i++) {
+      const x = rand() * WORLD_W;
+      const z = rand() * WORLD_H;
+      if (!isClearOfAll(x, z, 65, 55, 68)) continue;
+      let tooClose = false;
+      for (const h of hills) {
+        if (Math.hypot(wrapDelta(x - h.x, WORLD_W), wrapDelta(z - h.z, WORLD_H)) < h.r + 45) tooClose = true;
+      }
+      for (const t of trees) {
+        if (Math.hypot(wrapDelta(x - t.x, WORLD_W), wrapDelta(z - t.z, WORLD_H)) < 125) tooClose = true;
+      }
+      if (tooClose) continue;
+      trees.push({
+        x,
+        y: terrainHeight(x, z),
+        z,
+        h: 72 + rand() * 34,
+        r: 28 + rand() * 14,
+        shade: rand() > 0.5 ? "#49A852" : "#3B9446",
+      });
+    }
+
+    const bridgePosts = [];
+    for (const b of bridges) {
+      const cos = Math.cos(b.angle);
+      const sin = Math.sin(b.angle);
+      const hw = b.length / 2;
+      const hh = b.width / 2;
+      for (let lx = -hw + 16; lx <= hw - 16; lx += 46) {
+        for (const side of [-1, 1]) {
+          const lz = side * (hh - 2);
+          bridgePosts.push({
+            x: wrapCoord(b.x + lx * cos - lz * sin, WORLD_W),
+            y: 18,
+            z: wrapCoord(b.z + lx * sin + lz * cos, WORLD_H),
+            h: 28,
+          });
+        }
+      }
+    }
+
+    const clouds = [];
+    for (let i = 0; i < 14; i++) {
+      clouds.push({
+        az: (i / 14) * Math.PI * 2 + rand() * 0.25,
+        elev: 0.14 + rand() * 0.16,
+        scale: 0.75 + rand() * 0.7,
+        speed: 0.007 + rand() * 0.006,
+      });
+    }
+
+    // ==================== Occasional Friendly 3D Traffic Cars ====================
+    const trafficPalette = [
+      { body: "#FFD166", side: "#E5B447", roof: "#FFF8E1", kind: "bus" },
+      { body: "#4CC9F0", side: "#34A9CE", roof: "#EBF9FF", kind: "sedan" },
+      { body: "#72EFDD", side: "#52CBB9", roof: "#F0FFFC", kind: "van" },
+      { body: "#B983FF", side: "#9863DE", roof: "#F6EEFF", kind: "sedan" },
+      { body: "#FF9F43", side: "#DC7E24", roof: "#FFF4E8", kind: "van" },
+    ];
+
+    const laneWidth = ROAD_HALF_WIDTH / 3;
+    const trafficCars = [];
+    const trafficSpecs = [
+      { seg: 8, laneIdx: 1, dir: 1, speed: 62 },
+      { seg: 20, laneIdx: 2, dir: 1, speed: 58 },
+      { seg: 38, laneIdx: -2, dir: -1, speed: 60 },
+      { seg: 64, laneIdx: 0, dir: 1, speed: 64 },
+      { seg: 95, laneIdx: -1, dir: -1, speed: 58 },
+      { seg: 126, laneIdx: 1, dir: 1, speed: 62 },
+      { seg: 162, laneIdx: -2, dir: -1, speed: 56 },
+      { seg: 196, laneIdx: 2, dir: 1, speed: 64 },
+      { seg: 228, laneIdx: -1, dir: -1, speed: 60 },
+      { seg: 256, laneIdx: 1, dir: 1, speed: 58 },
+    ];
+
+    function sampleMainRoadPos(floatIdx, laneOffset) {
+      const n = mainRoad.length;
+      const wrapped = ((floatIdx % n) + n) % n;
+      const i0 = Math.floor(wrapped);
+      const i1 = (i0 + 1) % n;
+      const frac = wrapped - i0;
+      const p0 = mainRoad[i0];
+      const p1 = mainRoad[i1];
+      const dx = wrapDelta(p1.x - p0.x, WORLD_W);
+      const dz = wrapDelta(p1.z - p0.z, WORLD_H);
+      const cx = wrapCoord(p0.x + dx * frac, WORLD_W);
+      const cz = wrapCoord(p0.z + dz * frac, WORLD_H);
+      const len = Math.hypot(dx, dz) || 1;
+      const nx = -dz / len;
+      const nz = dx / len;
+      return {
+        x: wrapCoord(cx + nx * laneOffset, WORLD_W),
+        z: wrapCoord(cz + nz * laneOffset, WORLD_H),
+        yaw: Math.atan2(dz, dx),
+      };
+    }
+
+    for (let k = 0; k < trafficSpecs.length; k++) {
+      const sp = trafficSpecs[k];
+      const laneOffset = (sp.laneIdx + 0.5) * laneWidth;
+      const style = trafficPalette[k % trafficPalette.length];
+      const pos = sampleMainRoadPos(sp.seg, laneOffset);
+      trafficCars.push({
+        floatIdx: sp.seg,
+        laneOffset,
+        dir: sp.dir,
+        speed: sp.speed,
+        x: pos.x,
+        y: groundHeightAt(pos.x, pos.z),
+        z: pos.z,
+        yaw: sp.dir > 0 ? pos.yaw : wrapAngle(pos.yaw + Math.PI),
+        style,
+        w: style.kind === "bus" ? 44 : 38,
+        h: style.kind === "bus" ? 36 : style.kind === "van" ? 32 : 24,
+        d: style.kind === "bus" ? 86 : 68,
+        bumpFlash: 0,
+      });
+    }
+
+    // =========================================================================
+    // 2. Player Car & Undulating Chase Camera
+    // =========================================================================
+    const startPos = sampleMainRoadPos(250, laneWidth * 1.5);
+    const car = {
+      x: startPos.x,
+      y: groundHeightAt(startPos.x, startPos.z),
+      z: startPos.z,
+      yaw: startPos.yaw,
+      slopePitch: 0,
+      speed: 148,
+      steerSmooth: 0,
+      isReversing: false,
+      inWater: false,
+      bouncePhase: 0,
+      odoWanKm: 0,
+      bumpCooldown: 0,
+    };
+
+    const cam = {
+      x: wrapCoord(car.x - Math.cos(car.yaw) * 215, WORLD_W),
+      y: car.y + 116,
+      z: wrapCoord(car.z - Math.sin(car.yaw) * 215, WORLD_H),
+      yaw: car.yaw,
+      pitch: 0.25,
+    };
+
+    const particles = [];
+    let bubbleTimer = 0;
+    let splashTimer = 0;
+    let started = false;
+    let reverseToggleMode = false;
+    let reverseToggledOn = false;
+
+    const keys = { left: false, right: false, reverse: false };
+    let dragSteerActive = false;
+    let dragSteerValue = 0;
+    let reverseBtnHeld = false;
+
+    function teleportToScene(name) {
+      if (name === "city") {
+        const p = sampleMainRoadPos(250, laneWidth * 1.5);
+        car.x = p.x;
+        car.z = p.z;
+        car.yaw = p.yaw;
+      } else if (name === "bridge") {
+        const p = sampleMainRoadPos(45, laneWidth * 1.5);
+        car.x = p.x;
+        car.z = p.z;
+        car.yaw = p.yaw;
+      } else if (name === "offroad") {
+        car.x = 2420;
+        car.z = 1960;
+        car.yaw = -0.35;
+      }
+      car.y = groundHeightAt(car.x, car.z);
+      cam.yaw = car.yaw;
+      cam.x = wrapCoord(car.x - Math.cos(cam.yaw) * 215, WORLD_W);
+      cam.z = wrapCoord(car.z - Math.sin(cam.yaw) * 215, WORLD_H);
+      cam.y = car.y + 116;
+    }
+
+    // Optional URL params for quick preview testing
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("play") === "1") {
+      started = true;
+      document.getElementById("startOverlay").classList.add("hidden");
+    }
+    if (params.get("scene")) teleportToScene(params.get("scene"));
+
+    // =========================================================================
+    // 3. Controls & HUD Wiring
+    // =========================================================================
+    const startOverlay = document.getElementById("startOverlay");
+    const startBtn = document.getElementById("startBtn");
+    const reverseBtn = document.getElementById("reverseBtn");
+    const wheelRing = document.getElementById("wheelRing");
+    const wheelSvg = document.getElementById("wheelSvg");
+    const wrcAccent = document.getElementById("wrcAccent");
+    const wrcModeTag = document.getElementById("wrcModeTag");
+    const zoneText = document.getElementById("zoneText");
+    const odoText = document.getElementById("odoText");
+    const pacenoteIcon = document.getElementById("pacenoteIcon");
+    const pacenoteMain = document.getElementById("pacenoteMain");
+    const pacenoteSub = document.getElementById("pacenoteSub");
+    const tachoGear = document.getElementById("tachoGear");
+    const tachoSpeed = document.getElementById("tachoSpeed");
+    const tachoArc = document.getElementById("tachoArc");
+    const tachoSlope = document.getElementById("tachoSlope");
+    const soundBtn = document.getElementById("soundBtn");
+    const toggleModeBtn = document.getElementById("toggleModeBtn");
+    const revSubText = document.getElementById("revSubText");
+    const sceneCycleBtn = document.getElementById("sceneCycleBtn");
+
+    function startGame() {
+      started = true;
+      startOverlay.classList.add("hidden");
+      ensureAudio();
+      playTone(523.25, 0.14, "triangle", 0.08, 0);
+      playTone(659.25, 0.18, "triangle", 0.08, 0.09);
+    }
+    startBtn.addEventListener("click", startGame);
+
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? "🔊 音效开" : "🔇 已静音";
+      if (soundEnabled) playTone(660, 0.12, "sine", 0.07);
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (!started && (e.key === "Enter" || e.key === " " || e.key.startsWith("Arrow"))) {
+        startGame();
+      }
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+      if (e.key === "ArrowDown" || e.key === "s" || e.key === "S" || e.key === " ") {
+        if (reverseToggleMode) {
+          if (!e.repeat) reverseToggledOn = !reverseToggledOn;
+        } else {
+          keys.reverse = true;
+        }
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+      if (e.key === "ArrowDown" || e.key === "s" || e.key === "S" || e.key === " ") {
+        keys.reverse = false;
+      }
+    });
+
+    reverseBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (!started) startGame();
+      if (reverseToggleMode) reverseToggledOn = !reverseToggledOn;
+      else reverseBtnHeld = true;
+    });
+    const endReverseHold = () => {
+      reverseBtnHeld = false;
+    };
+    window.addEventListener("pointerup", endReverseHold);
+    window.addEventListener("pointercancel", endReverseHold);
+
+    // Intuitive steering wheel touch/mouse control (supports both circular drag & left/right press!)
+    let wheelCenter = { x: 0, y: 0 };
+    let activeWheelPointerId = null;
+    function updateDragSteer(clientX, clientY) {
+      const dx = clientX - wheelCenter.x;
+      const dy = clientY - wheelCenter.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 10) {
+        dragSteerValue = 0;
+        return;
+      }
+      let ang = Math.atan2(dy, dx) + Math.PI / 2;
+      while (ang > Math.PI) ang -= Math.PI * 2;
+      while (ang < -Math.PI) ang += Math.PI * 2;
+      dragSteerValue = Math.max(-1, Math.min(1, ang / (Math.PI * 0.72)));
+    }
+    wheelRing.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (!started) startGame();
+      const rect = wheelRing.getBoundingClientRect();
+      wheelCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      dragSteerActive = true;
+      activeWheelPointerId = e.pointerId;
+      wheelRing.setPointerCapture(e.pointerId);
+      updateDragSteer(e.clientX, e.clientY);
+    });
+    wheelRing.addEventListener("pointermove", (e) => {
+      if (dragSteerActive && e.pointerId === activeWheelPointerId) {
+        updateDragSteer(e.clientX, e.clientY);
+      }
+    });
+    const endDrag = (e) => {
+      if (e.pointerId === activeWheelPointerId) {
+        dragSteerActive = false;
+        dragSteerValue = 0;
+        activeWheelPointerId = null;
+      }
+    };
+    wheelRing.addEventListener("pointerup", endDrag);
+    wheelRing.addEventListener("pointercancel", endDrag);
+
+    toggleModeBtn.addEventListener("click", () => {
+      reverseToggleMode = !reverseToggleMode;
+      reverseToggledOn = false;
+      toggleModeBtn.textContent = reverseToggleMode ? "倒车：点击" : "倒车：按住";
+      revSubText.textContent = reverseToggleMode ? "点击切换" : "按住倒车";
+    });
+
+    let sceneIndex = 0;
+    const sceneOrder = [
+      { id: "city", nextLabel: "🌉 去山水大桥" },
+      { id: "bridge", nextLabel: "🌼 去草地花海" },
+      { id: "offroad", nextLabel: "🏙️ 回城市大道" },
+    ];
+    sceneCycleBtn.addEventListener("click", () => {
+      if (!started) startGame();
+      sceneIndex = (sceneIndex + 1) % sceneOrder.length;
+      teleportToScene(sceneOrder[sceneIndex].id);
+      sceneCycleBtn.textContent = sceneOrder[sceneIndex].nextLabel;
+    });
+
+    // =========================================================================
+    // 4. Simulation Update
+    // =========================================================================
+    function steerAway(currentAngle, outwardAngle, dt) {
+      const diff = wrapAngle(outwardAngle - currentAngle);
+      return currentAngle + Math.sign(diff || 1) * Math.min(Math.abs(diff), dt * 1.4);
+    }
+
+    function updatePhysics(dt) {
+      let targetSteer = 0;
+      if (dragSteerActive) {
+        targetSteer = dragSteerValue;
+      } else {
+        if (keys.left) targetSteer -= 1;
+        if (keys.right) targetSteer += 1;
+      }
+
+      if (!started) {
+        const curInfo = distToPolyline(car.x, car.z, mainRoad, true);
+        const lookAheadIdx = (curInfo.index + 5) % mainRoad.length;
+        const target = sampleMainRoadPos(lookAheadIdx, laneWidth * 1.5);
+        const dx = wrapDelta(target.x - car.x, WORLD_W);
+        const dz = wrapDelta(target.z - car.z, WORLD_H);
+        const desiredYaw = Math.atan2(dz, dx);
+        targetSteer = Math.max(-0.6, Math.min(0.6, wrapAngle(desiredYaw - car.yaw) * 1.4));
+      }
+
+      const rampSpeed = Math.abs(targetSteer) > Math.abs(car.steerSmooth) ? 2.8 : 4.2;
+      car.steerSmooth += (targetSteer - car.steerSmooth) * Math.min(1, dt * rampSpeed);
+      car.isReversing = started && (reverseToggleMode ? reverseToggledOn : (keys.reverse || reverseBtnHeld));
+
+      // Move AI slow traffic obstacles
+      for (const tc of trafficCars) {
+        if (tc.bumpFlash > 0) tc.bumpFlash = Math.max(0, tc.bumpFlash - dt * 2);
+        const segStep = (tc.speed * dt) / 36;
+        tc.floatIdx = (tc.floatIdx + tc.dir * segStep + mainRoad.length) % mainRoad.length;
+        const p = sampleMainRoadPos(tc.floatIdx, tc.laneOffset);
+        tc.x = p.x;
+        tc.z = p.z;
+        tc.y = groundHeightAt(tc.x, tc.z);
+        tc.yaw = tc.dir > 0 ? p.yaw : wrapAngle(p.yaw + Math.PI);
+      }
+
+      const mainInfo = distToPolyline(car.x, car.z, mainRoad, true);
+      const ewInfo = distToPolyline(car.x, car.z, wrapRoadEW, false);
+      const rivInfo = distToPolyline(car.x, car.z, riverPts, false);
+      const bridgeNow = isOnBridge(car.x, car.z);
+
+      const onMainRoad = mainInfo.dist <= ROAD_HALF_WIDTH;
+      const onBranch = ewInfo.dist <= BRANCH_HALF_WIDTH;
+      car.inWater = !bridgeNow && rivInfo.dist <= RIVER_HALF_WIDTH + 6;
+
+      // Leisurely, gentle speed profile
+      const cruiseSpeed = onMainRoad || bridgeNow ? 152 : onBranch ? 136 : car.inWater ? 96 : 124;
+      const targetSpeed = car.isReversing ? -92 : cruiseSpeed;
+      car.speed += (targetSpeed - car.speed) * Math.min(1, dt * 4.5);
+
+      // Slow, gentle steering (~40 deg/sec max)
+      const dirSign = car.speed >= 0 ? 1 : -1;
+      car.yaw = wrapAngle(car.yaw + car.steerSmooth * 0.7 * dirSign * dt);
+      car.x = wrapCoord(car.x + Math.cos(car.yaw) * car.speed * dt, WORLD_W);
+      car.z = wrapCoord(car.z + Math.sin(car.yaw) * car.speed * dt, WORLD_H);
+
+      // Continuous odometer (no interrupting popups)
+      if (started) {
+        car.odoWanKm += (Math.abs(car.speed) * dt) / 8400;
+      }
+      car.bouncePhase += dt * Math.abs(car.speed) * 0.06;
+      if (car.bumpCooldown > 0) car.bumpCooldown -= dt;
+
+      // Soft bump-slide around traffic obstacles
+      let nearObstacleAhead = false;
+      for (const tc of trafficCars) {
+        const dx = wrapDelta(car.x - tc.x, WORLD_W);
+        const dz = wrapDelta(car.z - tc.z, WORLD_H);
+        const dist = Math.hypot(dx, dz);
+        const toTcX = -dx;
+        const toTcZ = -dz;
+        const fwdDist = toTcX * Math.cos(car.yaw) + toTcZ * Math.sin(car.yaw);
+        const latDist = Math.abs(-toTcX * Math.sin(car.yaw) + toTcZ * Math.cos(car.yaw));
+        if (fwdDist > 40 && fwdDist < 480 && latDist < 68) {
+          nearObstacleAhead = true;
+        }
+        const minSep = 54;
+        if (dist < minSep && dist > 0.01) {
+          const nx = dx / dist;
+          const nz = dz / dist;
+          car.x = wrapCoord(tc.x + nx * minSep, WORLD_W);
+          car.z = wrapCoord(tc.z + nz * minSep, WORLD_H);
+          tc.bumpFlash = 1.0;
+          if (car.bumpCooldown <= 0) {
+            playSoftBump();
+            car.bumpCooldown = 0.65;
+          }
+        }
+      }
+
+      // Soft slide around buildings
+      for (const b of buildings) {
+        const dx = wrapDelta(car.x - b.x, WORLD_W);
+        const dz = wrapDelta(car.z - b.z, WORLD_H);
+        const dist = Math.hypot(dx, dz);
+        const minD = b.colR + 28;
+        if (dist < minD && dist > 0.01) {
+          const nx = dx / dist;
+          const nz = dz / dist;
+          car.x = wrapCoord(b.x + nx * minD, WORLD_W);
+          car.z = wrapCoord(b.z + nz * minD, WORLD_H);
+          const t1 = Math.atan2(nx, -nz);
+          const t2 = Math.atan2(-nx, nz);
+          const bestT = Math.abs(wrapAngle(t1 - car.yaw)) < Math.abs(wrapAngle(t2 - car.yaw)) ? t1 : t2;
+          car.yaw = steerAway(car.yaw, bestT, dt * 1.6);
+        }
+      }
+
+      // Soft slide around hills
+      for (const h of hills) {
+        const dx = wrapDelta(car.x - h.x, WORLD_W);
+        const dz = wrapDelta(car.z - h.z, WORLD_H);
+        const dist = Math.hypot(dx, dz);
+        const minD = h.r + 30;
+        if (dist < minD && dist > 0.01) {
+          const nx = dx / dist;
+          const nz = dz / dist;
+          car.x = wrapCoord(h.x + nx * minD, WORLD_W);
+          car.z = wrapCoord(h.z + nz * minD, WORLD_H);
+          const t1 = Math.atan2(nx, -nz);
+          const t2 = Math.atan2(-nx, nz);
+          const bestT = Math.abs(wrapAngle(t1 - car.yaw)) < Math.abs(wrapAngle(t2 - car.yaw)) ? t1 : t2;
+          car.yaw = steerAway(car.yaw, bestT, dt * 1.4);
+        }
+      }
+
+      // Soft nudge around trees
+      for (const t of trees) {
+        const dx = wrapDelta(car.x - t.x, WORLD_W);
+        const dz = wrapDelta(car.z - t.z, WORLD_H);
+        const d = Math.hypot(dx, dz);
+        const minD = t.r * 0.62 + 22;
+        if (d < minD && d > 0.01) {
+          car.x = wrapCoord(t.x + (dx / d) * minD, WORLD_W);
+          car.z = wrapCoord(t.z + (dz / d) * minD, WORLD_H);
+        }
+      }
+
+      // 3D Elevation & slope pitch
+      const hNow = groundHeightAt(car.x, car.z);
+      const hAhead = groundHeightAt(
+        wrapCoord(car.x + Math.cos(car.yaw) * 45, WORLD_W),
+        wrapCoord(car.z + Math.sin(car.yaw) * 45, WORLD_H)
+      );
+      car.y += (hNow - car.y) * Math.min(1, dt * 14);
+      const targetSlope = Math.atan2(hAhead - hNow, 45);
+      car.slopePitch += (targetSlope - car.slopePitch) * Math.min(1, dt * 6);
+
+      // Flowers
+      for (const f of flowers) {
+        if (f.wiggle > 0) f.wiggle = Math.max(0, f.wiggle - dt * 2.2);
+        const dx = wrapDelta(car.x - f.x, WORLD_W);
+        const dz = wrapDelta(car.z - f.z, WORLD_H);
+        if (dx * dx + dz * dz < 46 * 46 && f.wiggle < 0.25) {
+          f.wiggle = 1;
+          for (let p = 0; p < 2; p++) {
+            particles.push({
+              x: f.x,
+              y: f.y + 12,
+              z: f.z,
+              vx: (Math.random() - 0.5) * 40,
+              vy: 34 + Math.random() * 24,
+              vz: (Math.random() - 0.5) * 40,
+              r: 4.5 + Math.random() * 2.5,
+              color: f.color,
+              life: 0.75,
+              maxLife: 0.75,
+            });
+          }
+        }
+      }
+
+      // Water splashes
+      if (car.inWater) {
+        splashTimer += dt;
+        if (splashTimer > 0.06) {
+          splashTimer = 0;
+          const rx = -Math.sin(car.yaw);
+          const rz = Math.cos(car.yaw);
+          for (const side of [-24, 24]) {
+            particles.push({
+              x: wrapCoord(car.x + rx * side, WORLD_W),
+              y: car.y + 6,
+              z: wrapCoord(car.z + rz * side, WORLD_H),
+              vx: rx * side * 2.2 + (Math.random() - 0.5) * 32,
+              vy: 46 + Math.random() * 26,
+              vz: rz * side * 2.2 + (Math.random() - 0.5) * 32,
+              r: 3.0 + Math.random() * 2.2,
+              color: Math.random() > 0.35 ? "rgba(255,255,255,0.92)" : "rgba(155,232,255,0.9)",
+              life: 0.5,
+              maxLife: 0.5,
+            });
+          }
+        }
+      }
+
+      // Exhaust bubbles
+      bubbleTimer += dt;
+      if (bubbleTimer > 0.16) {
+        bubbleTimer = 0;
+        particles.push({
+          x: wrapCoord(car.x - Math.cos(car.yaw) * 36, WORLD_W),
+          y: car.y + 10,
+          z: wrapCoord(car.z - Math.sin(car.yaw) * 36, WORLD_H),
+          vx: -Math.cos(car.yaw) * 18,
+          vy: 16 + Math.random() * 12,
+          vz: -Math.sin(car.yaw) * 18,
+          r: 5 + Math.random() * 3,
+          color: car.isReversing ? "rgba(255,224,130,0.88)" : "rgba(255,255,255,0.78)",
+          life: 0.62,
+          maxLife: 0.62,
+        });
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x = wrapCoord(p.x + p.vx * dt, WORLD_W);
+        p.y += p.vy * dt;
+        p.z = wrapCoord(p.z + p.vz * dt, WORLD_H);
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      // Smooth undulating chase camera
+      const yawDiff = wrapAngle(car.yaw - cam.yaw);
+      cam.yaw = wrapAngle(cam.yaw + yawDiff * Math.min(1, dt * 3.8));
+      const followDist = car.isReversing ? 240 : 215;
+      const targetCamX = wrapCoord(car.x - Math.cos(cam.yaw) * followDist, WORLD_W);
+      const targetCamZ = wrapCoord(car.z - Math.sin(cam.yaw) * followDist, WORLD_H);
+      const targetCamY = Math.max(groundHeightAt(targetCamX, targetCamZ) + 48, car.y + (car.isReversing ? 126 : 114));
+      cam.x = wrapCoord(cam.x + wrapDelta(targetCamX - cam.x, WORLD_W) * Math.min(1, dt * 8.0), WORLD_W);
+      cam.z = wrapCoord(cam.z + wrapDelta(targetCamZ - cam.z, WORLD_H) * Math.min(1, dt * 8.0), WORLD_H);
+      cam.y += (targetCamY - cam.y) * Math.min(1, dt * 6.0);
+      const targetCamPitch = 0.26 - car.slopePitch * 0.42;
+      cam.pitch += (targetCamPitch - cam.pitch) * Math.min(1, dt * 4.5);
+
+      // Update HUD
+      const wheelDeg = Math.round(car.steerSmooth * 110);
+      wheelSvg.style.transform = `rotate(${wheelDeg}deg)`;
+      reverseBtn.classList.toggle("active", car.isReversing);
+      wrcAccent.classList.toggle("reverse", car.isReversing);
+      wrcModeTag.textContent = car.isReversing ? "REVERSE · 倒车中" : "RELAX CRUISE · 双向 3 车道";
+
+      const isCityZone = car.x < 2280;
+      if (bridgeNow) zoneText.textContent = "🌉 跨河山水大桥";
+      else if (car.inWater) zoneText.textContent = "💦 浅溪涉水踩浪";
+      else if (onMainRoad) zoneText.textContent = isCityZone ? "🏙️ 阳光城市大道" : "⛰️ 山水景观公路";
+      else if (onBranch) zoneText.textContent = "🌿 无限延伸乡道";
+      else zoneText.textContent = isCityZone ? "🌳 城市公园草地" : "🌼 山水花海草原";
+
+      odoText.textContent = `${car.odoWanKm.toFixed(2)} 万`;
+
+      const kmh = Math.round(Math.abs(car.speed) * 0.22);
+      tachoSpeed.textContent = String(kmh);
+      tachoGear.textContent = car.isReversing ? "R" : "D";
+      tachoGear.classList.toggle("reverse", car.isReversing);
+      const arcLen = Math.round(Math.min(1, kmh / 60) * 285);
+      tachoArc.setAttribute("stroke-dasharray", `${arcLen} 430`);
+      tachoArc.setAttribute("stroke", car.isReversing ? "#ff6b6b" : kmh > 30 ? "#4cc9f0" : "#70f0a4");
+
+      const slopeDeg = Math.round((car.slopePitch * 180) / Math.PI);
+      tachoSlope.textContent = slopeDeg > 1 ? `↗ 上坡 +${slopeDeg}°` : slopeDeg < -1 ? `↘ 下坡 ${slopeDeg}°` : "→ 平路 0°";
+
+      if (mainInfo.dist > ROAD_HALF_WIDTH + 90) {
+        pacenoteIcon.className = "pacenote-icon warn";
+        pacenoteIcon.textContent = "🧭";
+        pacenoteMain.textContent = "自由越野中 · 可随时回大路";
+        pacenoteSub.textContent = "跟着车顶黄色箭头，或继续直开环绕回到主路";
+      } else if (nearObstacleAhead) {
+        pacenoteIcon.className = "pacenote-icon caution";
+        pacenoteIcon.textContent = "🚗";
+        pacenoteMain.textContent = "前方有慢车 · 轻打方向绕过";
+        pacenoteSub.textContent = "双向 3 车道宽敞好超车，轻碰也不会卡住";
+      } else if (bridgeNow) {
+        pacenoteIcon.className = "pacenote-icon";
+        pacenoteIcon.textContent = "🌉";
+        pacenoteMain.textContent = "正在通过跨河景观大桥";
+        pacenoteSub.textContent = "前方连接山水花海与阳光城市大道";
+      } else {
+        const idxAhead = (mainInfo.index + 8) % mainRoad.length;
+        const pAhead = mainRoad[idxAhead];
+        const pNext = mainRoad[(idxAhead + 4) % mainRoad.length];
+        const segYaw = Math.atan2(wrapDelta(pNext.z - pAhead.z, WORLD_H), wrapDelta(pNext.x - pAhead.x, WORLD_W));
+        const turnDelta = wrapAngle(segYaw - car.yaw);
+        pacenoteIcon.className = isCityZone ? "pacenote-icon city" : "pacenote-icon";
+        if (turnDelta > 0.25) {
+          pacenoteIcon.textContent = "↱";
+          pacenoteMain.textContent = isCityZone ? "前方右缓弯 · 城市天际线" : "前方右缓弯 · 山水风景段";
+        } else if (turnDelta < -0.25) {
+          pacenoteIcon.textContent = "↰";
+          pacenoteMain.textContent = isCityZone ? "前方左缓弯 · 城市天际线" : "前方左缓弯 · 山水风景段";
+        } else {
+          pacenoteIcon.textContent = "⬆";
+          pacenoteMain.textContent = isCityZone ? "城市双向 3 车道 · 缓坡起伏" : "山水双向 3 车道 · 视野开阔";
+        }
+        pacenoteSub.textContent = "默认自动前进 · 可随时开出路面去草地花海玩";
+      }
+
+      return { mainInfo };
+    }
+
+    // =========================================================================
+    // 5. Simple Low-Poly 3D Perspective Renderer (Safe Near-Plane Clipping!)
+    // =========================================================================
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const miniCanvas = document.getElementById("minimapCanvas");
+    const mctx = miniCanvas.getContext("2d");
+
+    let vw = window.innerWidth;
+    let vh = window.innerHeight;
+    let focal = 720;
+    const NEAR_Z = 16;
+    const FAR_Z = 1850;
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      vw = window.innerWidth;
+      vh = window.innerHeight;
+      canvas.width = vw * dpr;
+      canvas.height = vh * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Balanced FOV for both landscape TV/desktop and portrait mobile phones!
+      focal = vw < vh ? vw * 0.92 : Math.min(vw, vh * 1.65) * 0.72;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    let cForwardX = 1, cForwardZ = 0, cRightX = 0, cRightZ = 1;
+    let cCosPitch = 1, cSinPitch = 0;
+
+    function updateCameraBasis() {
+      cForwardX = Math.cos(cam.yaw);
+      cForwardZ = Math.sin(cam.yaw);
+      cRightX = -cForwardZ;
+      cRightZ = cForwardX;
+      cCosPitch = Math.cos(cam.pitch);
+      cSinPitch = Math.sin(cam.pitch);
+    }
+
+    function relToCam(dx, wy, dz) {
+      const dy = wy - cam.y;
+      const right = dx * cRightX + dz * cRightZ;
+      const fwd0 = dx * cForwardX + dz * cForwardZ;
+      const up = dy * cCosPitch + fwd0 * cSinPitch;
+      const depth = -dy * cSinPitch + fwd0 * cCosPitch;
+      return { x: right, y: up, z: depth };
+    }
+
+    function worldToCam(wx, wy, wz) {
+      return relToCam(wrapDelta(wx - cam.x, WORLD_W), wy, wrapDelta(wz - cam.z, WORLD_H));
+    }
+
+    function projectCam(cp) {
+      const scale = focal / cp.z;
+      const cyCenter = vw < vh ? vh * 0.46 : vh * 0.44;
+      return {
+        sx: vw * 0.5 + cp.x * scale,
+        sy: cyCenter - cp.y * scale,
+        scale,
+        z: cp.z,
+      };
+    }
+
+    function clipPolygonNear(camPts) {
+      const out = [];
+      const n = camPts.length;
+      for (let i = 0; i < n; i++) {
+        const a = camPts[i];
+        const b = camPts[(i + 1) % n];
+        const aIn = a.z >= NEAR_Z;
+        const bIn = b.z >= NEAR_Z;
+        if (aIn && bIn) {
+          out.push(b);
+        } else if (aIn && !bIn) {
+          const t = (NEAR_Z - a.z) / (b.z - a.z);
+          out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: NEAR_Z });
+        } else if (!aIn && bIn) {
+          const t = (NEAR_Z - a.z) / (b.z - a.z);
+          out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: NEAR_Z });
+          out.push(b);
+        }
+      }
+      return out;
+    }
+
+    function fillCamQuad(c1, c2, c3, c4, fillStyle, strokeStyle = null) {
+      if (c1.z < NEAR_Z && c2.z < NEAR_Z && c3.z < NEAR_Z && c4.z < NEAR_Z) return;
+      if (c1.z > FAR_Z && c2.z > FAR_Z && c3.z > FAR_Z && c4.z > FAR_Z) return;
+      const clipped = clipPolygonNear([c1, c2, c3, c4]);
+      if (clipped.length < 3) return;
+      ctx.beginPath();
+      for (let i = 0; i < clipped.length; i++) {
+        const s = projectCam(clipped[i]);
+        if (i === 0) ctx.moveTo(s.sx, s.sy);
+        else ctx.lineTo(s.sx, s.sy);
+      }
+      ctx.closePath();
+      ctx.fillStyle = fillStyle;
+      ctx.fill();
+      if (strokeStyle) {
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+      }
+    }
+
+    function drawBox3D(cx, cyBase, cz, w, h, d, yaw, colors, windowSpec = null) {
+      const baseDx = wrapDelta(cx - cam.x, WORLD_W);
+      const baseDz = wrapDelta(cz - cam.z, WORLD_H);
+      const cos = Math.cos(yaw);
+      const sin = Math.sin(yaw);
+      const hw = w * 0.5;
+      const hd = d * 0.5;
+
+      const localVerts = [
+        [-hd, 0, -hw], [hd, 0, -hw], [hd, 0, hw], [-hd, 0, hw],
+        [-hd, h, -hw], [hd, h, -hw], [hd, h, hw], [-hd, h, hw],
+      ];
+      const cv = localVerts.map(([lx, ly, lz]) => {
+        const rx = lx * cos - lz * sin;
+        const rz = lx * sin + lz * cos;
+        return relToCam(baseDx + rx, cyBase + ly, baseDz + rz);
+      });
+
+      let maxZ = -Infinity;
+      let minZ = Infinity;
+      for (const v of cv) {
+        if (v.z > maxZ) maxZ = v.z;
+        if (v.z < minZ) minZ = v.z;
+      }
+      if (maxZ < NEAR_Z + 12 || minZ > FAR_Z + 220) return;
+
+      const localNormalToCam = (nlx, nly, nlz) => {
+        const rnx = nlx * cos - nlz * sin;
+        const rnz = nlx * sin + nlz * cos;
+        const right = rnx * cRightX + rnz * cRightZ;
+        const fwd0 = rnx * cForwardX + rnz * cForwardZ;
+        const up = nly * cCosPitch + fwd0 * cSinPitch;
+        const depth = -nly * cSinPitch + fwd0 * cCosPitch;
+        return { x: right, y: up, z: depth };
+      };
+
+      const faces = [
+        { idx: [4, 5, 6, 7], n: [0, 1, 0], col: colors.roof, wall: false },
+        { idx: [0, 1, 5, 4], n: [0, 0, -1], col: colors.front, wall: true },
+        { idx: [2, 3, 7, 6], n: [0, 0, 1], col: colors.side, wall: true },
+        { idx: [1, 2, 6, 5], n: [1, 0, 0], col: colors.front, wall: true },
+        { idx: [3, 0, 4, 7], n: [-1, 0, 0], col: colors.side, wall: true },
+      ];
+
+      const drawable = [];
+      for (const f of faces) {
+        const a = cv[f.idx[0]];
+        const b = cv[f.idx[1]];
+        const c = cv[f.idx[2]];
+        const dd = cv[f.idx[3]];
+        const cn = localNormalToCam(f.n[0], f.n[1], f.n[2]);
+        const avgX = (a.x + b.x + c.x + dd.x) * 0.25;
+        const avgY = (a.y + b.y + c.y + dd.y) * 0.25;
+        const avgZ = (a.z + b.z + c.z + dd.z) * 0.25;
+        if (cn.x * avgX + cn.y * avgY + cn.z * avgZ >= 0) continue;
+        drawable.push({ f, a, b, c, dd, depth: avgZ });
+      }
+      drawable.sort((p, q) => q.depth - p.depth);
+
+      for (const item of drawable) {
+        fillCamQuad(item.a, item.b, item.c, item.dd, item.f.col, "rgba(35, 52, 68, 0.14)");
+
+        if (windowSpec && item.f.wall && item.depth > 60 && item.depth < 1400) {
+          const rows = windowSpec.floors;
+          const cols = windowSpec.cols;
+          for (let r = 0; r < rows; r++) {
+            const v0 = 0.16 + (r / rows) * 0.72;
+            const v1 = v0 + 0.44 / rows;
+            for (let col = 0; col < cols; col++) {
+              const u0 = 0.12 + (col / cols) * 0.76;
+              const u1 = u0 + 0.48 / cols;
+              const lerpQuad = (u, v) => ({
+                x: (1 - v) * ((1 - u) * item.a.x + u * item.b.x) + v * ((1 - u) * item.dd.x + u * item.c.x),
+                y: (1 - v) * ((1 - u) * item.a.y + u * item.b.y) + v * ((1 - u) * item.dd.y + u * item.c.y),
+                z: (1 - v) * ((1 - u) * item.a.z + u * item.b.z) + v * ((1 - u) * item.dd.z + u * item.c.z),
+              });
+              fillCamQuad(lerpQuad(u0, v0), lerpQuad(u1, v0), lerpQuad(u1, v1), lerpQuad(u0, v1), windowSpec.winColor);
+            }
+          }
+        }
+      }
+    }
+
+    function drawUndulatingQuad(anchorX, anchorZ, p1, p2, p3, p4, fillStyle, yOverride = null, extraY = 0) {
+      const baseDx = wrapDelta(anchorX - cam.x, WORLD_W);
+      const baseDz = wrapDelta(anchorZ - cam.z, WORLD_H);
+      const y1 = (yOverride !== null ? yOverride : groundHeightAt(p1.x, p1.z)) + extraY;
+      const y2 = (yOverride !== null ? yOverride : groundHeightAt(p2.x, p2.z)) + extraY;
+      const y3 = (yOverride !== null ? yOverride : groundHeightAt(p3.x, p3.z)) + extraY;
+      const y4 = (yOverride !== null ? yOverride : groundHeightAt(p4.x, p4.z)) + extraY;
+      const c1 = relToCam(baseDx + (p1.x - anchorX), y1, baseDz + (p1.z - anchorZ));
+      const c2 = relToCam(baseDx + (p2.x - anchorX), y2, baseDz + (p2.z - anchorZ));
+      const c3 = relToCam(baseDx + (p3.x - anchorX), y3, baseDz + (p3.z - anchorZ));
+      const c4 = relToCam(baseDx + (p4.x - anchorX), y4, baseDz + (p4.z - anchorZ));
+      fillCamQuad(c1, c2, c3, c4, fillStyle, fillStyle);
+    }
+
+    function drawSkyAndHorizon(timeSec) {
+      const cyCenter = vw < vh ? vh * 0.46 : vh * 0.44;
+      const horizonY = cyCenter - focal * Math.tan(cam.pitch);
+
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, Math.max(40, horizonY + 24));
+      skyGrad.addColorStop(0, "#4CB5FA");
+      skyGrad.addColorStop(0.58, "#9DE0FF");
+      skyGrad.addColorStop(1, "#E3F6FF");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, vw, Math.max(0, horizonY + 24));
+
+      const sunDelta = wrapAngle(0.45 - cam.yaw);
+      if (Math.abs(sunDelta) < 1.25) {
+        const sunX = vw * 0.5 + (sunDelta / 1.1) * vw * 0.62;
+        const sunY = Math.max(52, horizonY * 0.34);
+        const glow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 88);
+        glow.addColorStop(0, "rgba(255, 245, 165, 0.95)");
+        glow.addColorStop(0.45, "rgba(255, 232, 125, 0.45)");
+        glow.addColorStop(1, "rgba(255, 232, 125, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 88, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#FFF08A";
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 30, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (const cl of clouds) {
+        const az = wrapAngle(cl.az + timeSec * cl.speed - cam.yaw);
+        if (Math.abs(az) > 1.3) continue;
+        const cx = vw * 0.5 + (az / 1.12) * vw * 0.65;
+        const cy = horizonY - cl.elev * Math.min(vh, 720) * 0.82;
+        const s = cl.scale;
+        ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+        const puffs = [
+          [cx, cy, 22 * s],
+          [cx - 22 * s, cy + 5 * s, 16 * s],
+          [cx + 24 * s, cy + 4 * s, 17 * s],
+          [cx + 7 * s, cy - 9 * s, 16 * s],
+        ];
+        ctx.beginPath();
+        for (const [px, py, pr] of puffs) {
+          ctx.moveTo(px + pr, py);
+          ctx.arc(px, py, pr, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
+
+      const drawFarRange = (freq, amp, offset, color, phaseShift) => {
+        ctx.beginPath();
+        ctx.moveTo(0, horizonY + 12);
+        for (let sx = 0; sx <= vw + 24; sx += 24) {
+          const angle = cam.yaw + (sx - vw * 0.5) / focal;
+          const h =
+            Math.sin(angle * freq + phaseShift) * amp * 0.55 +
+            Math.sin(angle * freq * 1.9 + phaseShift * 1.7) * amp * 0.3 +
+            Math.cos(angle * freq * 0.6) * amp * 0.2;
+          ctx.lineTo(sx, horizonY - offset - Math.abs(h));
+        }
+        ctx.lineTo(vw, horizonY + 12);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+      };
+
+      drawFarRange(3, 58, 16, "#87CDB4", 0.5);
+      drawFarRange(4, 38, 4, "#66B878", 2.2);
+
+      const grassGrad = ctx.createLinearGradient(0, horizonY, 0, vh);
+      grassGrad.addColorStop(0, "#9EDB76");
+      grassGrad.addColorStop(0.24, "#86CE67");
+      grassGrad.addColorStop(1, "#6FBA53");
+      ctx.fillStyle = grassGrad;
+      ctx.fillRect(0, horizonY, vw, vh - horizonY + 8);
+    }
+
+    function drawTerrainAndRoads(timeSec) {
+      // River
+      const visRiver = [];
+      for (let i = 0; i < riverSegs.length; i++) {
+        const s = riverSegs[i];
+        const dx = wrapDelta(s.cx - cam.x, WORLD_W);
+        const dz = wrapDelta(s.cz - cam.z, WORLD_H);
+        const fwd = dx * cForwardX + dz * cForwardZ;
+        if (fwd < -220 || fwd > FAR_Z + 100) continue;
+        visRiver.push({ s, depth: fwd, idx: i });
+      }
+      visRiver.sort((a, b) => b.depth - a.depth);
+      const rippleShift = Math.floor(timeSec * 3) % 4;
+
+      for (const item of visRiver) {
+        const s = item.s;
+        const makePts = (hw) => [
+          { x: s.a.x - s.na.x * hw, z: s.a.z - s.na.z * hw },
+          { x: s.a.x + s.na.x * hw, z: s.a.z + s.na.z * hw },
+          { x: s.b.x + s.nb.x * hw, z: s.b.z + s.nb.z * hw },
+          { x: s.b.x - s.nb.x * hw, z: s.b.z - s.nb.z * hw },
+        ];
+        let q = makePts(RIVER_HALF_WIDTH + 18);
+        drawUndulatingQuad(s.a.x, s.a.z, q[0], q[1], q[2], q[3], "#E9D9A8", 0);
+        q = makePts(RIVER_HALF_WIDTH);
+        drawUndulatingQuad(s.a.x, s.a.z, q[0], q[1], q[2], q[3], "#46B3E2", 0.5);
+        q = makePts(RIVER_HALF_WIDTH * 0.7);
+        drawUndulatingQuad(s.a.x, s.a.z, q[0], q[1], q[2], q[3], "#6AD0F6", 1);
+        if (item.idx % 4 === rippleShift) {
+          q = makePts(10);
+          drawUndulatingQuad(s.a.x, s.a.z, q[0], q[1], q[2], q[3], "rgba(255,255,255,0.48)", 1.5);
+        }
+      }
+
+      // Country wrap road
+      const visBranch = [];
+      for (const s of wrapEWSegs) {
+        const dx = wrapDelta(s.cx - cam.x, WORLD_W);
+        const dz = wrapDelta(s.cz - cam.z, WORLD_H);
+        const fwd = dx * cForwardX + dz * cForwardZ;
+        if (fwd < -220 || fwd > FAR_Z + 100) continue;
+        visBranch.push({ s, depth: fwd });
+      }
+      visBranch.sort((a, b) => b.depth - a.depth);
+      for (const { s } of visBranch) {
+        const strip = (o1, o2, col, ey) => {
+          drawUndulatingQuad(
+            s.a.x, s.a.z,
+            { x: s.a.x + s.na.x * o1, z: s.a.z + s.na.z * o1 },
+            { x: s.a.x + s.na.x * o2, z: s.a.z + s.na.z * o2 },
+            { x: s.b.x + s.nb.x * o2, z: s.b.z + s.nb.z * o2 },
+            { x: s.b.x + s.nb.x * o1, z: s.b.z + s.nb.z * o1 },
+            col, null, ey
+          );
+        };
+        strip(-BRANCH_HALF_WIDTH - 6, BRANCH_HALF_WIDTH + 6, "#C8AC78", 0.4);
+        strip(-BRANCH_HALF_WIDTH, BRANCH_HALF_WIDTH, "#E5CCA0", 0.8);
+      }
+
+      // Main 6-Lane Highway
+      const visMain = [];
+      for (let i = 0; i < mainRoadSegs.length; i++) {
+        const s = mainRoadSegs[i];
+        const dx = wrapDelta(s.cx - cam.x, WORLD_W);
+        const dz = wrapDelta(s.cz - cam.z, WORLD_H);
+        const fwd = dx * cForwardX + dz * cForwardZ;
+        if (fwd < -240 || fwd > FAR_Z + 140) continue;
+        visMain.push({ s, depth: fwd, idx: i });
+      }
+      visMain.sort((a, b) => b.depth - a.depth);
+
+      for (const item of visMain) {
+        const s = item.s;
+        const isCitySeg = s.cx < 2280;
+        const strip = (o1, o2, col, ey) => {
+          drawUndulatingQuad(
+            s.a.x, s.a.z,
+            { x: s.a.x + s.na.x * o1, z: s.a.z + s.na.z * o1 },
+            { x: s.a.x + s.na.x * o2, z: s.a.z + s.na.z * o2 },
+            { x: s.b.x + s.nb.x * o2, z: s.b.z + s.nb.z * o2 },
+            { x: s.b.x + s.nb.x * o1, z: s.b.z + s.nb.z * o1 },
+            col, null, ey
+          );
+        };
+
+        strip(-ROAD_HALF_WIDTH - 18, ROAD_HALF_WIDTH + 18, isCitySeg ? "#DDE4EA" : "#F3EEE1", 1.0);
+        strip(-ROAD_HALF_WIDTH, ROAD_HALF_WIDTH, item.idx % 2 === 0 ? "#5E6874" : "#58626E", 1.5);
+        strip(-ROAD_HALF_WIDTH + 3, -ROAD_HALF_WIDTH + 9, "#F6F9FC", 2.0);
+        strip(ROAD_HALF_WIDTH - 9, ROAD_HALF_WIDTH - 3, "#F6F9FC", 2.0);
+        strip(-7, -2.2, "#FFD43B", 2.1);
+        strip(2.2, 7, "#FFD43B", 2.1);
+
+        if (item.idx % 2 === 0) {
+          for (const laneX of [-laneWidth * 2, -laneWidth, laneWidth, laneWidth * 2]) {
+            strip(laneX - 2.6, laneX + 2.6, "rgba(255, 255, 255, 0.88)", 2.1);
+          }
+        }
+      }
+
+      // Bridges
+      for (const b of bridges) {
+        const dx = wrapDelta(b.x - cam.x, WORLD_W);
+        const dz = wrapDelta(b.z - cam.z, WORLD_H);
+        const fwd = dx * cForwardX + dz * cForwardZ;
+        if (fwd < -280 || fwd > FAR_Z) continue;
+        const cos = Math.cos(b.angle);
+        const sin = Math.sin(b.angle);
+        const hw = b.length / 2;
+        const hh = b.width / 2;
+        const toW = (lx, lz) => ({ x: b.x + lx * cos - lz * sin, z: b.z + lx * sin + lz * cos });
+
+        drawUndulatingQuad(b.x, b.z, toW(-hw, -hh), toW(-hw, hh), toW(hw, hh), toW(hw, -hh), b.isMain ? "#5E6874" : "#CC8D4E", 18);
+        drawUndulatingQuad(b.x, b.z, toW(-hw, -hh - 8), toW(-hw, -hh + 8), toW(hw, -hh + 8), toW(hw, -hh - 8), "#8A5325", 20);
+        drawUndulatingQuad(b.x, b.z, toW(-hw, hh - 8), toW(-hw, hh + 8), toW(hw, hh + 8), toW(hw, hh - 8), "#8A5325", 20);
+        if (b.isMain) {
+          drawUndulatingQuad(b.x, b.z, toW(-hw, -ROAD_HALF_WIDTH + 3), toW(-hw, -ROAD_HALF_WIDTH + 9), toW(hw, -ROAD_HALF_WIDTH + 9), toW(hw, -ROAD_HALF_WIDTH + 3), "#F6F9FC", 19.2);
+          drawUndulatingQuad(b.x, b.z, toW(-hw, ROAD_HALF_WIDTH - 9), toW(-hw, ROAD_HALF_WIDTH - 3), toW(hw, ROAD_HALF_WIDTH - 3), toW(hw, ROAD_HALF_WIDTH - 9), "#F6F9FC", 19.2);
+          drawUndulatingQuad(b.x, b.z, toW(-hw, -7), toW(-hw, -2.2), toW(hw, -2.2), toW(hw, -7), "#FFD43B", 19.3);
+          drawUndulatingQuad(b.x, b.z, toW(-hw, 2.2), toW(-hw, 7), toW(hw, 7), toW(hw, 2.2), "#FFD43B", 19.3);
+          for (const lx of [-hw + 20, -25, 45]) {
+            const lx2 = Math.min(hw - 16, lx + 42);
+            for (const laneZ of [-laneWidth * 2, -laneWidth, laneWidth, laneWidth * 2]) {
+              drawUndulatingQuad(b.x, b.z, toW(lx, laneZ - 2.6), toW(lx, laneZ + 2.6), toW(lx2, laneZ + 2.6), toW(lx2, laneZ - 2.6), "rgba(255,255,255,0.88)", 19.3);
+            }
+          }
+        }
+      }
+    }
+
+    function drawTrafficCar3D(tc) {
+      const colBody = tc.bumpFlash > 0.2 ? "#FFFFFF" : tc.style.body;
+      const colSide = tc.bumpFlash > 0.2 ? "#FFE8E8" : tc.style.side;
+      drawBox3D(tc.x, tc.y + 0.5, tc.z, tc.w * 0.96, 6, tc.d * 0.86, tc.yaw, { front: "#273038", side: "#1D242B", roof: "#273038" });
+      drawBox3D(tc.x, tc.y + 6, tc.z, tc.w, tc.h * 0.54, tc.d, tc.yaw, { front: colBody, side: colSide, roof: colBody });
+      const cabinH = tc.style.kind === "bus" ? tc.h * 0.54 : tc.h * 0.5;
+      const cabinD = tc.style.kind === "bus" ? tc.d * 0.86 : tc.d * 0.54;
+      drawBox3D(tc.x, tc.y + 6 + tc.h * 0.52, tc.z, tc.w * 0.84, cabinH, cabinD, tc.yaw, { front: "#8CE0FF", side: "#6AC6EA", roof: tc.style.roof });
+    }
+
+    function drawStreetLamp(lamp) {
+      const cpBase = worldToCam(lamp.x, lamp.y, lamp.z);
+      const cpTop = worldToCam(lamp.x, lamp.y + 68, lamp.z);
+      const cpArm = worldToCam(lamp.x + lamp.inwardX * 18, lamp.y + 68, lamp.z + lamp.inwardZ * 18);
+      const minSafeZ = NEAR_Z + 28;
+      if (cpBase.z < minSafeZ || cpTop.z < minSafeZ || cpArm.z < minSafeZ || cpBase.z > 1450) return;
+      const s0 = projectCam(cpBase);
+      const s1 = projectCam(cpTop);
+      const s2 = projectCam(cpArm);
+
+      const fade = Math.min(1, (Math.min(cpBase.z, cpTop.z) - minSafeZ) / 45);
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.strokeStyle = "#485866";
+      ctx.lineWidth = Math.min(16, Math.max(1.5, 4.2 * s0.scale));
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(s0.sx, s0.sy);
+      ctx.lineTo(s1.sx, s1.sy);
+      ctx.lineTo(s2.sx, s2.sy);
+      ctx.stroke();
+
+      ctx.fillStyle = "#FFF3A8";
+      ctx.beginPath();
+      ctx.arc(s2.sx, s2.sy, Math.min(20, Math.max(2, 5.5 * s2.scale)), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawCartoonHill(sx, sy, scale, hill) {
+      const rw = hill.r * scale * 1.25;
+      const rh = hill.h * scale * 1.15;
+      if (sx + rw < -60 || sx - rw > vw + 60) return;
+
+      ctx.fillStyle = "rgba(44, 92, 44, 0.22)";
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + rh * 0.03, rw * 1.04, Math.max(4, rh * 0.14), 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(sx - rw, sy);
+      ctx.bezierCurveTo(sx - rw * 0.72, sy - rh * 1.18, sx + rw * 0.72, sy - rh * 1.18, sx + rw, sy);
+      ctx.closePath();
+      ctx.fillStyle = "#4CA152";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(sx - rw * 0.88, sy);
+      ctx.bezierCurveTo(sx - rw * 0.56, sy - rh * 1.08, sx + rw * 0.22, sy - rh * 1.02, sx + rw * 0.3, sy);
+      ctx.closePath();
+      ctx.fillStyle = "#68BA62";
+      ctx.fill();
+
+      if (hill.snow) {
+        ctx.beginPath();
+        ctx.moveTo(sx - rw * 0.34, sy - rh * 0.62);
+        ctx.bezierCurveTo(sx - rw * 0.16, sy - rh * 0.94, sx + rw * 0.16, sy - rh * 0.94, sx + rw * 0.34, sy - rh * 0.62);
+        ctx.quadraticCurveTo(sx + rw * 0.14, sy - rh * 0.52, sx, sy - rh * 0.6);
+        ctx.quadraticCurveTo(sx - rw * 0.16, sy - rh * 0.52, sx - rw * 0.34, sy - rh * 0.62);
+        ctx.closePath();
+        ctx.fillStyle = "#F3FAF6";
+        ctx.fill();
+      }
+    }
+
+    function drawCartoonTree(sx, sy, scale, tree) {
+      const h = tree.h * scale * 1.18;
+      const r = tree.r * scale * 1.15;
+      if (sx + r * 2 < -20 || sx - r * 2 > vw + 20) return;
+
+      ctx.fillStyle = "rgba(38, 82, 40, 0.22)";
+      ctx.beginPath();
+      ctx.ellipse(sx + r * 0.16, sy + 2, r * 0.9, Math.max(2, r * 0.24), 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const tw = Math.max(2, r * 0.3);
+      ctx.fillStyle = "#915B34";
+      ctx.fillRect(sx - tw * 0.5, sy - h * 0.5, tw, h * 0.52);
+
+      ctx.fillStyle = tree.shade;
+      const canopy = [
+        [sx, sy - h * 0.62, r],
+        [sx - r * 0.55, sy - h * 0.52, r * 0.68],
+        [sx + r * 0.55, sy - h * 0.52, r * 0.68],
+      ];
+      ctx.beginPath();
+      for (const [cx, cy, cr] of canopy) {
+        ctx.moveTo(cx + cr, cy);
+        ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+      }
+      ctx.fill();
+
+      ctx.fillStyle = "#76CE6D";
+      ctx.beginPath();
+      ctx.arc(sx - r * 0.18, sy - h * 0.78, r * 0.68, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawCartoonFlower(sx, sy, scale, f, timeSec) {
+      const sz = f.size * scale;
+      if (sz < 1.8 || sx < -30 || sx > vw + 30) return;
+      const sway = (Math.sin(timeSec * 2.5 + f.phase) * 0.15 + Math.sin(timeSec * 24) * f.wiggle * 0.45) * sz;
+
+      ctx.strokeStyle = "#4D9F4A";
+      ctx.lineWidth = Math.max(1.2, sz * 0.16);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + sway, sy - sz * 0.85);
+      ctx.stroke();
+
+      const fx = sx + sway;
+      const fy = sy - sz * 0.92;
+      const pr = sz * 0.36;
+
+      ctx.fillStyle = f.color;
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(fx + Math.cos(a) * pr * 0.9, fy + Math.sin(a) * pr * 0.9, pr * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#FFD166";
+      ctx.beginPath();
+      ctx.arc(fx, fy, pr * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawBridgePost(sx, sy, scale, post) {
+      const h = post.h * scale;
+      const w = Math.max(2, 9 * scale);
+      ctx.fillStyle = "#7C491F";
+      ctx.fillRect(sx - w * 0.5, sy - h, w, h);
+      ctx.fillStyle = "#F5E3C8";
+      ctx.beginPath();
+      ctx.arc(sx, sy - h, w * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawChaseCar(mainInfo, timeSec) {
+      const cp = worldToCam(car.x, car.y, car.z);
+      if (cp.z < NEAR_Z) return;
+      const s = projectCam(cp);
+      const u = s.scale * 0.78;
+
+      const bounce = Math.sin(car.bouncePhase) * (car.inWater ? 3.0 : 1.8);
+      const yawOffset = wrapAngle(car.yaw - cam.yaw);
+      const bodyTilt = car.steerSmooth * 0.08 + yawOffset * 0.14;
+      const shiftX = yawOffset * 40 * u;
+
+      ctx.save();
+      ctx.translate(s.sx, s.sy + bounce);
+
+      if (car.inWater) {
+        const rPulse = 48 + Math.sin(timeSec * 8) * 6;
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 4 * u, rPulse * u, 15 * u, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = "rgba(20, 34, 24, 0.34)";
+        ctx.beginPath();
+        ctx.ellipse(0, 5 * u, 44 * u, 13 * u, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.rotate(bodyTilt);
+
+      const drawWheel = (wx, wy, ww, wh) => {
+        ctx.fillStyle = "#222A32";
+        roundRect(ctx, wx - ww / 2, wy - wh / 2, ww, wh, 5 * u);
+        ctx.fill();
+      };
+      if (Math.abs(car.steerSmooth) > 0.1) {
+        drawWheel(-30 * u + car.steerSmooth * 7 * u, -14 * u, 12 * u, 18 * u);
+        drawWheel(30 * u + car.steerSmooth * 7 * u, -14 * u, 12 * u, 18 * u);
+      }
+      drawWheel(-31 * u, -12 * u, 16 * u, 24 * u);
+      drawWheel(31 * u, -12 * u, 16 * u, 24 * u);
+
+      ctx.fillStyle = "#E8EEF2";
+      roundRect(ctx, -37 * u, -15 * u, 74 * u, 11 * u, 5 * u);
+      ctx.fill();
+
+      ctx.fillStyle = "#FF5258";
+      ctx.strokeStyle = "#C92F35";
+      ctx.lineWidth = Math.max(2, 2.5 * u);
+      roundRect(ctx, -38 * u, -34 * u, 76 * u, 24 * u, 10 * u);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(255, 252, 245, 0.92)";
+      roundRect(ctx, -6 * u + shiftX * 0.12, -33 * u, 12 * u, 21 * u, 4 * u);
+      ctx.fill();
+
+      ctx.fillStyle = "#2D3844";
+      roundRect(ctx, -34 * u + shiftX * 0.14, -39 * u, 68 * u, 5 * u, 2.5 * u);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(shiftX * 0.25, 0);
+      ctx.fillStyle = "#FFF8F0";
+      ctx.strokeStyle = "#D4C9BC";
+      ctx.lineWidth = Math.max(1.5, 2 * u);
+      ctx.beginPath();
+      ctx.moveTo(-27 * u, -33 * u);
+      ctx.quadraticCurveTo(-24 * u, -55 * u, 0, -55 * u);
+      ctx.quadraticCurveTo(24 * u, -55 * u, 27 * u, -33 * u);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#95E4FF";
+      ctx.beginPath();
+      ctx.moveTo(-20 * u, -35 * u);
+      ctx.quadraticCurveTo(-18 * u, -49 * u, 0, -49 * u);
+      ctx.quadraticCurveTo(18 * u, -49 * u, 20 * u, -35 * u);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      if (car.isReversing) {
+        ctx.fillStyle = "rgba(255, 224, 102, 0.5)";
+        ctx.beginPath();
+        ctx.arc(-27 * u, -23 * u, 13 * u, 0, Math.PI * 2);
+        ctx.arc(27 * u, -23 * u, 13 * u, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#FFF199";
+      } else {
+        ctx.fillStyle = "#FFCF56";
+      }
+      ctx.beginPath();
+      ctx.arc(-27 * u, -23 * u, 6.2 * u, 0, Math.PI * 2);
+      ctx.arc(27 * u, -23 * u, 6.2 * u, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#FFFDF5";
+      roundRect(ctx, -11 * u, -17 * u, 22 * u, 9 * u, 3 * u);
+      ctx.fill();
+      ctx.fillStyle = "#4A5A66";
+      ctx.fillRect(-7 * u, -13.5 * u, 14 * u, 2 * u);
+
+      ctx.restore();
+
+      if (started && mainInfo.dist > ROAD_HALF_WIDTH + 90) {
+        const toRoadYaw = Math.atan2(mainInfo.point.z - car.z, mainInfo.point.x - car.x);
+        const relAng = wrapAngle(toRoadYaw - cam.yaw);
+        const bob = Math.sin(timeSec * 5.5) * 6;
+        const ax = s.sx;
+        const ay = Math.max(125, s.sy - 88 * u + bob);
+
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.fillStyle = "rgba(18, 26, 34, 0.85)";
+        ctx.beginPath();
+        ctx.arc(0, 0, 24, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.rotate(relAng);
+        ctx.fillStyle = "#FFD166";
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, -16);
+        ctx.lineTo(11, 9);
+        ctx.lineTo(0, 3.5);
+        ctx.lineTo(-11, 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawPropsAnd3DObjects(mainInfo, timeSec) {
+      const renderList = [];
+
+      for (const b of buildings) {
+        const cp = worldToCam(b.x, b.y, b.z);
+        if (cp.z < NEAR_Z + 35 || cp.z > FAR_Z + 120) continue;
+        renderList.push({ type: "building", depth: cp.z, data: b });
+      }
+
+      for (const tc of trafficCars) {
+        const cp = worldToCam(tc.x, tc.y, tc.z);
+        if (cp.z < NEAR_Z + 35 || cp.z > 1550) continue;
+        renderList.push({ type: "traffic", depth: cp.z, data: tc });
+      }
+
+      for (const l of streetLamps) {
+        const cp = worldToCam(l.x, l.y, l.z);
+        if (cp.z < NEAR_Z + 28 || cp.z > 1400) continue;
+        renderList.push({ type: "lamp", depth: cp.z, data: l });
+      }
+
+      for (const h of hills) {
+        const cp = worldToCam(h.x, terrainHeight(h.x, h.z), h.z);
+        if (cp.z < NEAR_Z + 45 || cp.z > FAR_Z + 120) continue;
+        renderList.push({ type: "hill", depth: cp.z, cp, data: h });
+      }
+
+      for (const t of trees) {
+        const cp = worldToCam(t.x, t.y, t.z);
+        if (cp.z < NEAR_Z + 36 || cp.z > 1650) continue;
+        renderList.push({ type: "tree", depth: cp.z, cp, data: t });
+      }
+
+      for (const f of flowers) {
+        const cp = worldToCam(f.x, f.y, f.z);
+        if (cp.z < NEAR_Z + 28 || cp.z > 1050) continue;
+        renderList.push({ type: "flower", depth: cp.z, cp, data: f });
+      }
+
+      for (const bp of bridgePosts) {
+        const cp = worldToCam(bp.x, bp.y, bp.z);
+        if (cp.z < NEAR_Z + 32 || cp.z > 1350) continue;
+        renderList.push({ type: "post", depth: cp.z, cp, data: bp });
+      }
+
+      for (const p of particles) {
+        const cp = worldToCam(p.x, p.y, p.z);
+        if (cp.z < NEAR_Z + 2 || cp.z > 900) continue;
+        renderList.push({ type: "particle", depth: cp.z, cp, data: p });
+      }
+
+      const carCp = worldToCam(car.x, car.y, car.z);
+      renderList.push({ type: "car", depth: carCp.z, data: mainInfo });
+
+      renderList.sort((a, b) => b.depth - a.depth);
+
+      for (const item of renderList) {
+        if (item.type === "car") {
+          drawChaseCar(item.data, timeSec);
+        } else if (item.type === "building") {
+          const b = item.data;
+          drawBox3D(b.x, b.y - 6, b.z, b.w, b.h, b.d, b.yaw, b.style, {
+            floors: b.floors,
+            cols: b.cols,
+            winColor: b.style.win,
+          });
+        } else if (item.type === "traffic") {
+          drawTrafficCar3D(item.data);
+        } else if (item.type === "lamp") {
+          drawStreetLamp(item.data);
+        } else {
+          const s = projectCam(item.cp);
+          if (item.type === "hill") drawCartoonHill(s.sx, s.sy, s.scale, item.data);
+          else if (item.type === "tree") drawCartoonTree(s.sx, s.sy, s.scale, item.data);
+          else if (item.type === "flower") drawCartoonFlower(s.sx, s.sy, s.scale, item.data, timeSec);
+          else if (item.type === "post") drawBridgePost(s.sx, s.sy, s.scale, item.data);
+          else if (item.type === "particle") {
+            const p = item.data;
+            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(s.sx, s.sy, Math.max(1.5, p.r * s.scale), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+        }
+      }
+    }
+
+    function drawMinimap() {
+      const w = miniCanvas.width;
+      const h = miniCanvas.height;
+      const sx = w / WORLD_W;
+      const sy = h / WORLD_H;
+
+      mctx.clearRect(0, 0, w, h);
+      mctx.fillStyle = "#26382d";
+      mctx.fillRect(0, 0, w, h);
+
+      mctx.fillStyle = "rgba(120, 150, 180, 0.28)";
+      mctx.fillRect(0, 0, 2280 * sx, h);
+
+      mctx.fillStyle = "#3f7d4d";
+      for (const hl of hills) {
+        mctx.beginPath();
+        mctx.arc(hl.x * sx, hl.z * sy, hl.r * sx, 0, Math.PI * 2);
+        mctx.fill();
+      }
+
+      mctx.fillStyle = "#cfdbe6";
+      for (const b of buildings) {
+        mctx.fillRect(b.x * sx - 2, b.z * sy - 2, 4, 4);
+      }
+
+      mctx.beginPath();
+      mctx.moveTo(riverPts[0].x * sx, riverPts[0].z * sy);
+      for (const p of riverPts) mctx.lineTo(p.x * sx, p.z * sy);
+      mctx.strokeStyle = "#48b5e3";
+      mctx.lineWidth = 7;
+      mctx.stroke();
+
+      mctx.beginPath();
+      mctx.moveTo(wrapRoadEW[0].x * sx, wrapRoadEW[0].z * sy);
+      for (const p of wrapRoadEW) mctx.lineTo(p.x * sx, p.z * sy);
+      mctx.strokeStyle = "#d9be8c";
+      mctx.lineWidth = 3;
+      mctx.stroke();
+
+      mctx.beginPath();
+      mctx.moveTo(mainRoad[0].x * sx, mainRoad[0].z * sy);
+      for (const p of mainRoad) mctx.lineTo(p.x * sx, p.z * sy);
+      mctx.closePath();
+      mctx.strokeStyle = "#778596";
+      mctx.lineWidth = 8;
+      mctx.stroke();
+      mctx.strokeStyle = "#ffd43b";
+      mctx.lineWidth = 1.5;
+      mctx.stroke();
+
+      mctx.fillStyle = "#72efdd";
+      for (const tc of trafficCars) {
+        mctx.beginPath();
+        mctx.arc(tc.x * sx, tc.z * sy, 2.3, 0, Math.PI * 2);
+        mctx.fill();
+      }
+
+      mctx.save();
+      mctx.translate(car.x * sx, car.z * sy);
+      mctx.rotate(car.yaw);
+      mctx.fillStyle = "#ff4d4f";
+      mctx.strokeStyle = "#ffffff";
+      mctx.lineWidth = 1.8;
+      mctx.beginPath();
+      mctx.moveTo(8, 0);
+      mctx.lineTo(-5, -5.5);
+      mctx.lineTo(-3, 0);
+      mctx.lineTo(-5, 5.5);
+      mctx.closePath();
+      mctx.fill();
+      mctx.stroke();
+      mctx.restore();
+    }
+
+    function roundRect(context, x, y, w, h, r) {
+      context.beginPath();
+      context.moveTo(x + r, y);
+      context.lineTo(x + w - r, y);
+      context.quadraticCurveTo(x + w, y, x + w, y + r);
+      context.lineTo(x + w, y + h - r);
+      context.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      context.lineTo(x + r, y + h);
+      context.quadraticCurveTo(x, y + h, x, y + h - r);
+      context.lineTo(x, y + r);
+      context.quadraticCurveTo(x, y, x + r, y);
+      context.closePath();
+    }
+
+    function render(mainInfo, timeSec) {
+      updateCameraBasis();
+      drawSkyAndHorizon(timeSec);
+      drawTerrainAndRoads(timeSec);
+      drawPropsAnd3DObjects(mainInfo, timeSec);
+      drawMinimap();
+    }
+
+    let lastTs = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      const timeSec = now / 1000;
+      const info = updatePhysics(dt);
+      render(info.mainInfo, timeSec);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
